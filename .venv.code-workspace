@@ -1,0 +1,16 @@
+{
+	"folders": [
+		{
+			"path": ".venv"
+		},
+		{
+			"path": "app"
+		},
+		{
+			"path": "data"
+		},
+		{
+			"path": "images"
+		}
+	]
+}

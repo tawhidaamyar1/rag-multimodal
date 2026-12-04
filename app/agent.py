@@ -38,7 +38,18 @@ def ask_agent(question):
     if any(w in question.lower() for w in FIGURE_WORDS):
         answer += "\n\nFigures pertinentes : " + ", ".join(search_figures(question))
     return answer
-
+def ask_agent_full(question):
+    """Retourne (réponse, passages retrouvés, figures)."""
+    nodes = retriever.retrieve(question)
+    ctx = "\n\n".join(
+        f"[page {n.metadata['page']} | {n.metadata['type']}] {n.text}" for n in nodes)
+    answer = chain.invoke({"context": ctx, "question": question}).strip()
+    if not answer:
+        answer = "Aucune réponse générée, reformule ta question."
+    figures = []
+    if any(w in question.lower() for w in FIGURE_WORDS):
+        figures = search_figures(question)
+    return answer, nodes, figures
 
 if __name__ == "__main__":
     print(ask_agent("Combien de couches contient l'encodeur du Transformer ?"))
