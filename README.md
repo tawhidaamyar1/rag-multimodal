@@ -1,36 +1,19 @@
-﻿# RAG Multimodal Agentique - Étape 1
+﻿## Captures d'écran
 
-Question-réponse sur un PDF avec texte, tableaux et images (« Attention Is All You Need »).
+### Interface MaintiDoc
+![Interface](docs/01_interface.png)
 
-## Architecture
-PDF → PyMuPDF/pdfplumber (texte, tableaux, images) → embeddings BGE-M3 → PGVector.
-Images → description LLaVA (indexée) + recherche CLIP.
-Question → recherche texte (PGVector) → agent LangChain (Qwen2.5 via Ollama) → réponse avec pages → Streamlit.
+### Base vectorielle (PGVector) : 25 textes, 1 tableau, 4 images
+![Base vectorielle](docs/02_base_vectorielle.png)
 
-## Modèles et outils
-- Embeddings : BAAI/bge-m3
-- LLM : qwen2.5:3b (Ollama)
-- Description d'images : llava:7b (Ollama)
-- Images : CLIP (clip-ViT-B-32)
-- Base : PostgreSQL + pgvector (Docker, port 5433)
-- Frameworks : LlamaIndex, LangChain, Streamlit
+### Chunks et embeddings
+![Chunks](docs/03_chunks_embeddings.png)
 
-## Lancement
-```
-docker run -d --name pgvector -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=ragdb -p 5433:5432 pgvector/pgvector:pg16
-docker exec -it pgvector psql -U postgres -d ragdb -c "CREATE EXTENSION IF NOT EXISTS vector;"
-pip install -r requirements.txt
-python app/ingest.py
-streamlit run app/streamlit_app.py
-```
+### Question : nombre de couches de l'encodeur
+![Question texte](docs/04_question_texte.png)
 
-## Exemples
-- « Combien de couches contient l'encodeur du Transformer ? » → 6 couches
-- « Quel est le score BLEU du Transformer big en EN-DE ? » → 28.4
-- « Montre-moi l'architecture du Transformer » → réponse + figures
+### Question : score BLEU
+![Question BLEU](docs/05_question_bleu.png)
 
-## Limites
-- Modèle 3b : réponses parfois imprécises.
-- CLIP comprend mieux les requêtes en anglais.
-- Avec un modèle 3b, les outils sont sélectionnés par règles (recherche texte toujours, figures si la question les demande) ; l'agent LangChain génère la réponse.
-- Réindexer un même PDF crée des doublons.
+### Recherche de figures (CLIP)
+![Figures CLIP](docs/06_figures_clip.png)
