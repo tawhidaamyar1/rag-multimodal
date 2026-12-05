@@ -17,3 +17,7 @@
 
 ### Recherche de figures (CLIP)
 ![Figures CLIP](docs/06_figures_clip.png)
+### Question avec une image (LLaVA + CLIP)
+![Image envoyée et description](docs/09_question_image.png)
+![Figures proches](docs/10_figures_image.png)
+![Réponse et sources](docs/11_reponse_image.png)

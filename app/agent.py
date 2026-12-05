@@ -50,6 +50,17 @@ def ask_agent_full(question):
     if any(w in question.lower() for w in FIGURE_WORDS):
         figures = search_figures(question)
     return answer, nodes, figures
+import ollama, tempfile, os
 
+def describe_uploaded_image(pil_image):
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+        pil_image.save(f.name)
+        path = f.name
+    r = ollama.chat(model="llava:7b", messages=[{
+        "role": "user",
+        "content": "Décris cette image techniquement en anglais, en une ou deux phrases.",
+        "images": [path]}])
+    os.remove(path)
+    return r["message"]["content"]
 if __name__ == "__main__":
     print(ask_agent("Combien de couches contient l'encodeur du Transformer ?"))

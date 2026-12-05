@@ -12,6 +12,9 @@ def search_images(query, k=2):
     hits = util.semantic_search(q, img_emb, top_k=k)[0]
     return [paths[h["corpus_id"]] for h in hits]
 
-
+def search_by_image(pil_image, k=2):
+    q = clip.encode(pil_image, convert_to_tensor=True)
+    hits = util.semantic_search(q, img_emb, top_k=k)[0]
+    return [(paths[h["corpus_id"]], float(h["score"])) for h in hits]
 if __name__ == "__main__":
     print(search_images("transformer architecture encoder decoder"))

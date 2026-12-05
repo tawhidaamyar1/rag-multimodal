@@ -1,8 +1,9 @@
 import psycopg2
 import streamlit as st
+from PIL import Image
 from ingest import ingest
-from agent import ask_agent_full
-from clip_search import search_images
+from agent import ask_agent_full, describe_uploaded_image
+from clip_search import search_images, search_by_image
 
 st.set_page_config(page_title="MaintiDoc", page_icon="🛠️", layout="wide")
 
@@ -41,14 +42,33 @@ with st.sidebar:
 
 tab1, tab2, tab3 = st.tabs(["💬 Assistant", "📚 Base vectorielle", "⚙️ Pipeline"])
 
+# ---------------------------------------------------------------- Assistant
 with tab1:
     q = st.text_input("Pose ta question technique :",
                       placeholder="Ex : Combien de couches contient l'encodeur du Transformer ?")
+    img_up = st.file_uploader("Ou envoie une image (figure, schéma, photo)",
+                              type=["png", "jpg", "jpeg"], key="img_query")
+
+    if img_up:
+        pil = Image.open(img_up).convert("RGB")
+        st.image(pil, caption="Image envoyée", width=300)
+        with st.spinner("Analyse de l'image (LLaVA)..."):
+            desc = describe_uploaded_image(pil)
+        st.info(f"Description de l'image : {desc}")
+        res = search_by_image(pil, k=2)
+        st.subheader("Figures du document les plus proches (CLIP)")
+        cols = st.columns(len(res))
+        for c, (p, s) in zip(cols, res):
+            c.image(p, caption=f"similarité : {s:.2f}", use_container_width=True)
+        if not q:
+            q = "Explique ce que montre cette image : " + desc
+
     if q:
         with st.spinner("Recherche dans le document..."):
             answer, nodes, figures = ask_agent_full(q)
         st.subheader("Réponse")
         st.success(answer)
+
         st.subheader("Sources retrouvées")
         for n in nodes:
             st.markdown(
@@ -56,6 +76,7 @@ with tab1:
                 f"<b>{n.metadata['type']}</b> · score : {n.score:.2f}<br>"
                 f"{n.text[:300].replace(chr(10), ' ')}...</div>",
                 unsafe_allow_html=True)
+
         img_paths = list(figures)
         for n in nodes:
             p = n.metadata.get("image_path")
@@ -67,6 +88,7 @@ with tab1:
             for i, p in enumerate(img_paths[:3]):
                 cols[i].image(p, use_container_width=True)
 
+# ------------------------------------------------------- Base vectorielle
 with tab2:
     st.subheader("Contenu indexé dans PGVector")
     try:
@@ -89,18 +111,23 @@ with tab2:
         conn.close()
     except Exception as e:
         st.error(f"Base inaccessible : {e}")
+
     st.subheader("Recherche CLIP d'images")
     cq = st.text_input("Requête en anglais :", "transformer architecture")
     if cq:
         for p in search_images(cq, k=2):
             st.image(p, width=350, caption=p)
 
+# ---------------------------------------------------------------- Pipeline
 with tab3:
     st.markdown("""
 **Indexation :** PDF → PyMuPDF / pdfplumber (texte, tableaux, images) → LlamaIndex
 (chunks 512 / overlap 50) → BGE-M3 → PGVector.
 Images → description LLaVA (indexée) + vecteur CLIP.
 
-**Question :** question → recherche vectorielle (top 5) → outils (texte toujours,
+**Question texte :** question → recherche vectorielle (top 5) → outils (texte toujours,
 figures si demandées) → chaîne LangChain + Qwen2.5 → réponse avec pages.
+
+**Question image :** image → LLaVA (description) + CLIP (figures proches) →
+la description devient la question → réponse avec pages.
 """)
