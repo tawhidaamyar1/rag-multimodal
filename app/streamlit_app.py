@@ -1,9 +1,12 @@
+import uuid
 import psycopg2
 import streamlit as st
 from PIL import Image
+from langgraph.types import Command
 from ingest import ingest
 from agent import ask_agent_full, describe_uploaded_image
 from clip_search import search_images, search_by_image
+from workflow import graph
 
 st.set_page_config(page_title="MaintiDoc", page_icon="🛠️", layout="wide")
 
@@ -17,7 +20,7 @@ st.markdown("""
       border-radius:8px; margin-bottom:8px; font-size:0.9rem;}
 </style>
 <div class="hero"><h1>🛠️ MaintiDoc</h1>
-<p>Assistant documentaire multimodal pour techniciens de maintenance - Étape 1 : RAG agentique</p></div>
+<p>Assistant documentaire multimodal et agentique pour techniciens de maintenance</p></div>
 """, unsafe_allow_html=True)
 
 
@@ -38,9 +41,11 @@ with st.sidebar:
         st.success(f"{n} éléments indexés")
     st.divider()
     st.caption("Embeddings : BAAI/bge-m3\n\nLLM : qwen2.5:3b (Ollama)\n\n"
-               "Images : CLIP + LLaVA\n\nBase : PostgreSQL + pgvector")
+               "Images : CLIP + LLaVA\n\nBase : PostgreSQL + pgvector\n\n"
+               "Orchestration : LangGraph + MCP")
 
-tab1, tab2, tab3 = st.tabs(["💬 Assistant", "📚 Base vectorielle", "⚙️ Pipeline"])
+tab1, tab2, tab3, tab4 = st.tabs(
+    ["💬 Assistant", "📚 Base vectorielle", "⚙️ Pipeline", "🎫 Tickets"])
 
 # ---------------------------------------------------------------- Assistant
 with tab1:
@@ -130,4 +135,54 @@ figures si demandées) → chaîne LangChain + Qwen2.5 → réponse avec pages.
 
 **Question image :** image → LLaVA (description) + CLIP (figures proches) →
 la description devient la question → réponse avec pages.
+
+**Tickets (étape 3) :** demande → détection de l'équipement → RAG → historique via
+serveur MCP → brouillon de ticket → **pause d'approbation humaine** (LangGraph) →
+création via MCP (rôle technicien + jeton lié au contenu).
 """)
+
+# ----------------------------------------------------------------- Tickets
+with tab4:
+    st.subheader("Maintenance : consultation, brouillon et validation humaine")
+    user = st.selectbox("Utilisateur", ["bob", "alice", "claire"],
+                        help="bob/alice : techniciens. claire : lecteur (création refusée)")
+    question = st.text_input(
+        "Demande", key="ticket_q",
+        placeholder="Ex : Le voyant orange de POMPE-01 est allumé, que faire ?")
+
+    if st.button("Analyser la demande") and question:
+        st.session_state.thread = {"configurable": {"thread_id": str(uuid.uuid4())}}
+        with st.spinner("RAG + consultation MCP + brouillon..."):
+            out = graph.invoke({"question": question, "user": user},
+                               st.session_state.thread)
+        st.session_state.out = out
+
+    out = st.session_state.get("out")
+    if out:
+        if "__interrupt__" in out:
+            data = out["__interrupt__"][0].value
+            d = data["draft"]
+            st.warning("⏸️ Workflow en pause : approbation humaine requise")
+            st.markdown("**Tickets déjà ouverts :**")
+            st.json(data["open_tickets"])
+            st.markdown("**Brouillon de ticket :**")
+            st.text_input("Titre", d["title"], disabled=True)
+            st.text_area("Description", d["description"], height=160, disabled=True)
+            c1, c2 = st.columns(2)
+            if c1.button("✅ Approuver et créer", use_container_width=True):
+                with st.spinner("Création via MCP..."):
+                    res = graph.invoke(Command(resume="approve"), st.session_state.thread)
+                st.session_state.out = res
+                st.rerun()
+            if c2.button("❌ Annuler", use_container_width=True):
+                res = graph.invoke(Command(resume="reject"), st.session_state.thread)
+                st.session_state.out = res
+                st.rerun()
+        else:
+            final = out.get("final", "")
+            if "créé" in final:
+                st.success(final)
+            elif "erreur" in final or "refusée" in final:
+                st.error(final)
+            else:
+                st.info(final)

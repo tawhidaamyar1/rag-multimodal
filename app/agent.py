@@ -1,11 +1,19 @@
+import os
+import tempfile
+
+import ollama
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_ollama import ChatOllama
+
 from rag import retriever
 from clip_search import search_images
 
 FIGURE_WORDS = ["figure", "schéma", "schema", "architecture", "image",
                 "diagramme", "montre", "show", "diagram"]
+
+# Score minimal pour considérer que le document contient une réponse
+SCORE_MIN = 0.45
 
 
 def search_text_tables(query):
@@ -30,7 +38,6 @@ chain = prompt | ChatOllama(model="qwen2.5:3b", temperature=0) | StrOutputParser
 
 
 def ask_agent(question):
-    # Sélection d'outils : texte toujours, figures si la question les demande
     ctx = search_text_tables(question)
     answer = chain.invoke({"context": ctx, "question": question}).strip()
     if not answer:
@@ -38,11 +45,20 @@ def ask_agent(question):
     if any(w in question.lower() for w in FIGURE_WORDS):
         answer += "\n\nFigures pertinentes : " + ", ".join(search_figures(question))
     return answer
+
+
 def ask_agent_full(question):
     """Retourne (réponse, passages retrouvés, figures)."""
     nodes = retriever.retrieve(question)
+
+    # Garde-fou : si rien de pertinent, on n'invente pas de réponse
+    if not nodes or max((n.score or 0) for n in nodes) < SCORE_MIN:
+        return ("Aucune information pertinente dans les documents indexés.",
+                nodes, [])
+
     ctx = "\n\n".join(
-        f"[page {n.metadata['page']} | {n.metadata['type']}] {n.text}" for n in nodes)
+        f"[page {n.metadata['page']} | {n.metadata['type']}] {n.text}"
+        for n in nodes)
     answer = chain.invoke({"context": ctx, "question": question}).strip()
     if not answer:
         answer = "Aucune réponse générée, reformule ta question."
@@ -50,17 +66,22 @@ def ask_agent_full(question):
     if any(w in question.lower() for w in FIGURE_WORDS):
         figures = search_figures(question)
     return answer, nodes, figures
-import ollama, tempfile, os
+
 
 def describe_uploaded_image(pil_image):
+    """Décrit une image envoyée par l'utilisateur avec LLaVA."""
     with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
         pil_image.save(f.name)
         path = f.name
-    r = ollama.chat(model="llava:7b", messages=[{
-        "role": "user",
-        "content": "Décris cette image techniquement en anglais, en une ou deux phrases.",
-        "images": [path]}])
-    os.remove(path)
+    try:
+        r = ollama.chat(model="llava:7b", messages=[{
+            "role": "user",
+            "content": "Décris cette image techniquement en anglais, en une ou deux phrases.",
+            "images": [path]}])
+    finally:
+        os.remove(path)
     return r["message"]["content"]
+
+
 if __name__ == "__main__":
-    print(ask_agent("Combien de couches contient l'encodeur du Transformer ?"))
+    print(ask_agent_full("Combien de couches contient l'encodeur du Transformer ?")[0])

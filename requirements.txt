@@ -1,4 +1,4 @@
-﻿llama-index
+llama-index
 llama-index-vector-stores-postgres
 llama-index-embeddings-huggingface
 llama-index-llms-ollama
