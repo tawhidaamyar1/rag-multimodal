@@ -124,3 +124,5 @@ validation humaine, annulation, rôles, jetons d'approbation, idempotence et per
 - L'analyse d'image et les questions sont lentes sur un PC sans GPU (1 à 3 minutes).
 - Derrière un pare-feu qui inspecte le TLS, le bot Telegram nécessite un réseau sans
   inspection ou le certificat racine du pare-feu.
+
+Voir aussi : [Etapes 1 a 3 (interface Streamlit, RAG)](README_etapes_1_3.md)
