@@ -1,4 +1,4 @@
-import hashlib, json
+import hashlib, json, os
 from mcp.server.fastmcp import FastMCP
 
 mcp = FastMCP("maintenance")
@@ -13,7 +13,35 @@ HISTORY = {
 }
 TICKETS = {"POMPE-01": [{"id": "T-100", "title": "Surchauffe moteur", "status": "ouvert"}], "CONV-02": []}
 ROLES = {"alice": "technicien", "bob": "technicien", "claire": "lecteur"}
+CREATED = {}  
+STATE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                     "..", "data", "maintenance_state.json")
+ROLES = {"alice": "technicien", "bob": "technicien", "claire": "lecteur"}
 CREATED = {}  # clé d'idempotence -> id ticket
+
+STATE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                     "..", "data", "maintenance_state.json")
+
+
+def _load():
+    """Recharge les tickets enregistrés (persistance entre deux appels MCP)."""
+    global TICKETS, CREATED
+    try:
+        with open(STATE, encoding="utf-8") as f:
+            d = json.load(f)
+        TICKETS, CREATED = d["tickets"], d["created"]
+    except (OSError, ValueError, KeyError):
+        pass
+
+
+def _save():
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    with open(STATE, "w", encoding="utf-8") as f:
+        json.dump({"tickets": TICKETS, "created": CREATED}, f,
+                  ensure_ascii=False, indent=2)
+
+
+_load()
 
 
 def approval_token(user, equipment_id, title, description):
@@ -53,6 +81,7 @@ def create_ticket(equipment_id: str, title: str, description: str,
     tid = f"T-{101 + len(CREATED)}"
     CREATED[key] = tid
     TICKETS.setdefault(equipment_id, []).append({"id": tid, "title": title, "status": "ouvert"})
+    _save()
     return json.dumps({"status": "créé", "id": tid})
 
 

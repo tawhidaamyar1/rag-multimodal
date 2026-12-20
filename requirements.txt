@@ -13,3 +13,10 @@ langchain
 langchain-ollama
 langchain-community
 ollama
+fastapi
+uvicorn
+python-telegram-bot
+python-dotenv
+requests
+python-multipart
+pytest

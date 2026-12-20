@@ -1,50 +1,126 @@
-﻿## Captures d'écran
+# MaintiDoc : assistant de maintenance (RAG multimodal agentique)
 
-### Interface MaintiDoc
-![Interface](docs/01_interface.png)
+MaintiDoc répond aux questions de maintenance à partir d'une documentation PDF
+(texte et figures), consulte l'historique et les tickets des équipements, et crée
+des tickets **uniquement après validation humaine**. Il s'utilise depuis un bot Telegram.
 
-### Base vectorielle (PGVector) : 25 textes, 1 tableau, 4 images
-![Base vectorielle](docs/02_base_vectorielle.png)
+## Architecture
 
-### Chunks et embeddings
-![Chunks](docs/03_chunks_embeddings.png)
+```
+Telegram ──► bot.py ──► API FastAPI (api.py) ──┬─► agent RAG (LlamaIndex, PGVector, CLIP, Ollama)
+ (utilisateur)  (aucun droit propre)    │       ├─► workflow LangGraph (brouillon ► validation ► action)
+                                        │       └─► client MCP ──► serveur de maintenance (rôles, tickets)
+                                        └─► audit.log (journal d'audit)
+```
 
-### Question : nombre de couches de l'encodeur
-![Question texte](docs/04_question_texte.png)
+- **Le bot n'a aucun droit propre.** Il transmet l'identité Telegram ; l'API vérifie
+  les permissions côté serveur.
+- **Le serveur MCP applique les rôles** (technicien ou lecteur) et vérifie un jeton
+  d'approbation lié à l'utilisateur et au contenu exact du ticket.
 
-### Question : score BLEU
-![Question BLEU](docs/05_question_bleu.png)
+## Prérequis
 
-### Recherche de figures (CLIP)
-![Figures CLIP](docs/06_figures_clip.png)
+- Python 3.12, Docker Desktop (conteneur `pgvector`), Ollama avec les modèles utilisés par l'agent
+- Un bot créé avec @BotFather et votre Id Telegram (via @userinfobot)
 
-### Question avec une image (LLaVA + CLIP)
-![Image envoyée et description](docs/09_question_image.png)
-![Figures proches](docs/10_figures_image.png)
-![Réponse et sources](docs/11_reponse_image.png)
+## Installation
 
-## Étape 3 : orchestration agentique et MCP
+```powershell
+cd rag-multimodal
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
 
-Graphe LangGraph : détection de l'équipement → RAG → historique (serveur MCP) → brouillon de ticket → **pause d'approbation humaine** → création.
+Créez un fichier `.env` à la racine (il est ignoré par Git, ne le publiez jamais) :
 
-- Serveur MCP (`app/maintenance_server.py`) : `get_equipment_history`, `get_open_tickets`, `create_ticket`.
-- Contrôles côté serveur : rôle « technicien » requis, jeton d'approbation lié à l'utilisateur et au contenu exact du ticket.
-- Interface : onglet « Tickets » de Streamlit (boutons Approuver / Annuler).
+```
+TELEGRAM_TOKEN=<jeton fourni par BotFather>
+API_URL=http://localhost:8000
+API_KEY=<secret long et aléatoire, différent du jeton Telegram>
+USERS={"<votre Id Telegram>": "bob"}
+```
 
-### Brouillon en pause (approbation humaine requise)
-![Brouillon](docs/12_ticket_brouillon.png)
+Générer une clé d'API : `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 
-### Ticket créé après approbation
-![Ticket créé](docs/13_ticket_cree.png)
+## Lancement
 
-### Annulation : aucun ticket créé
-![Annulé](docs/14_ticket_annule.png)
+Terminal 1 (API) :
 
-### Permission refusée (utilisateur lecteur)
-![Permission refusée](docs/15_permission_refusee.png)
+```powershell
+docker start pgvector
+$env:PYTHONPATH="app"
+uvicorn app.api:app --port 8000
+```
 
-### Limites
-- Le serveur MCP est relancé à chaque appel : l'état (idempotence) n'est pas persistant.
-- `issue_approval_token` est exposé pour la démo ; en production, le jeton viendrait d'une API d'authentification.
-- Le modèle 3b gère mal l'appel d'outils : le routage est fait par les nœuds du graphe.
-- Sans fiche de maintenance indexée, la réponse documentaire indique « Aucune information pertinente ».
+Terminal 2 (bot, un seul exemplaire) :
+
+```powershell
+python app/bot.py
+```
+
+Interface de l'API : http://localhost:8000/docs
+
+## Commandes du bot
+
+| Commande | Rôle |
+|---|---|
+| `/ask question` | Réponse documentée avec les pages sources |
+| `/analyze` | Photo avec la légende `/analyze` : description, réponse, figures proches |
+| `/history POMPE-01` | Historique des interventions |
+| `/tickets POMPE-01` | Tickets ouverts |
+| `/create_ticket demande` | Prépare un brouillon, rien n'est créé |
+| `/approve` | Valide le brouillon et crée le ticket (technicien uniquement) |
+| `/cancel` | Annule le brouillon |
+
+## Sécurité
+
+| Mesure | Fonctionnement |
+|---|---|
+| Clé d'API | Chaque appel du bot porte `x-api-key` ; sinon `401` |
+| Liste blanche | `USERS` associe un Id Telegram à un nom applicatif ; Id inconnu : `403` |
+| Rôles | `alice` et `bob` : techniciens ; `claire` : lecteur (ne peut pas créer de ticket) |
+| Validation humaine | Le brouillon est à usage unique ; le ticket n'est créé qu'après `/approve` |
+| Jeton d'approbation | Lié à l'utilisateur **et** au contenu exact du ticket : tout changement l'invalide |
+| Idempotence | Même demande approuvée deux fois : un seul ticket (`déjà créé`) |
+| Anti-injection | Les formulations d'attaque connues sont refusées (`400`) |
+| Limitation de débit | 10 requêtes par minute et par compte ; au-delà `429` |
+| Journal d'audit | `audit.log` (comptes refusés, questions, brouillons, validations) |
+| Secrets | `.env`, `audit.log` et `data/` sont exclus de Git |
+
+Le filtre anti-injection repose sur une liste d'expressions : il bloque les attaques
+courantes mais ne remplace pas la séparation des droits décrite plus haut.
+
+## Tests
+
+```powershell
+pip install pytest
+pytest
+```
+
+Les 21 tests s'exécutent sans Ollama, sans base de données et sans réseau :
+authentification, liste blanche, injection, débit, identité transmise au serveur MCP,
+validation humaine, annulation, rôles, jetons d'approbation, idempotence et persistance.
+
+## Captures
+
+| Fonction | Capture |
+|---|---|
+| Démarrage | ![start](docs/18_telegram_start.png) |
+| Historique et tickets | ![history](docs/19_telegram_history.png) |
+| Question documentaire | ![ask](docs/20_telegram_ask.png) |
+| Création avec validation | ![ticket](docs/21_telegram_ticket.png) |
+| Injection refusée | ![injection](docs/22_securite_injection.png) |
+| Idempotence | ![idempotence](docs/23_securite_idempotence.png) |
+| Limitation de débit | ![debit](docs/24_securite_debit.png) |
+| Rôle lecteur | ![lecteur](docs/25_securite_lecteur.png) |
+| Analyse d'image | ![analyze](docs/27_telegram_analyze_1.png) ![analyze](docs/27_telegram_analyze_2.png) |
+
+## Limites connues
+
+- Les données de maintenance sont simulées (`app/maintenance_server.py`) et enregistrées
+  dans `data/maintenance_state.json`.
+- La description d'image est produite en anglais par le modèle de vision.
+- L'analyse d'image et les questions sont lentes sur un PC sans GPU (1 à 3 minutes).
+- Derrière un pare-feu qui inspecte le TLS, le bot Telegram nécessite un réseau sans
+  inspection ou le certificat racine du pare-feu.
