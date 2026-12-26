@@ -23,6 +23,7 @@ services:
       dockerfile: docker/api.Dockerfile
     env_file: .env
     environment:
+      RERANKER_VERSION: ${RERANKER_VERSION:-v2}   # base, v1 ou v2
       PG_HOST: pgvector
       PG_PORT: "5432"
       OLLAMA_BASE_URL: http://host.docker.internal:11434

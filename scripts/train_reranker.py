@@ -19,14 +19,16 @@ sys.path.insert(0, str(ROOT / "app"))
 from reranker import BASE_MODEL, MODELS  # noqa: E402
 
 
-def load(name):
-    with open(ROOT / "data" / "rerank" / f"{name}.jsonl", encoding="utf-8") as fh:
+def load(folder, name):
+    with open(Path(folder) / f"{name}.jsonl", encoding="utf-8") as fh:
         return [json.loads(line) for line in fh]
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", default="v1")
+    ap.add_argument("--data", default=str(ROOT / "data" / "rerank"),
+                    help="dossier de train.jsonl et val.jsonl (data/rerank/qa pour la v2)")
     ap.add_argument("--epochs", type=int, default=2)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--lr", type=float, default=2e-5)
@@ -34,7 +36,7 @@ def main():
     random.seed(42)
     torch.manual_seed(42)
 
-    train, val = load("train"), load("val")
+    train, val = load(args.data, "train"), load(args.data, "val")
     tok = AutoTokenizer.from_pretrained(BASE_MODEL)
     model = AutoModelForSequenceClassification.from_pretrained(BASE_MODEL, dtype=torch.float32)
     model.base_model.embeddings.requires_grad_(False)
@@ -51,9 +53,19 @@ def main():
 
     def forward(rows):
         enc = tok([r["question"] for r in rows], [r["passage"] for r in rows],
-                  padding=True, truncation=True, max_length=256, return_tensors="pt")
+                  padding=True, truncation=True, max_length=512, return_tensors="pt")
         return loss_fn(model(**enc).logits.squeeze(-1),
                        torch.tensor([float(r["label"]) for r in rows]))
+
+    def batches():
+        random.shuffle(train)
+        if not any(r.get("source") == "qa" for r in train):
+            return [train[i:i + args.batch] for i in range(0, len(train), args.batch)]
+        # Noeuds PGVector longs : on regroupe par longueur pour limiter le padding
+        rows = sorted(train, key=lambda r: len(r["passage"]) // 200)
+        groups = [rows[i:i + args.batch] for i in range(0, len(rows), args.batch)]
+        random.shuffle(groups)
+        return groups
 
     def evaluate():
         model.eval()
@@ -68,10 +80,9 @@ def main():
     best_state = None
     for epoch in range(1, args.epochs + 1):
         model.train()
-        random.shuffle(train)
         t0, run = time.time(), 0.0
-        for step, i in enumerate(range(0, len(train), args.batch), 1):
-            loss = forward(train[i:i + args.batch])
+        for step, rows in enumerate(batches(), 1):
+            loss = forward(rows)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(params, 1.0)
             opt.step()

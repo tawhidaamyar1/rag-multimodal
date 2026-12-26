@@ -1,4 +1,5 @@
 """Reranker cross-encoder : modèle de base ou version fine-tunée (models/reranker-<version>)."""
+import logging
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -6,6 +7,8 @@ from pathlib import Path
 BASE_MODEL = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 MODELS = Path(__file__).resolve().parent.parent / "models"
 MAX_LENGTH = 512
+VERSIONS = ("base", "v1", "v2")
+DEFAULT_VERSION = "v2"
 
 
 class Reranker:
@@ -25,15 +28,35 @@ class Reranker:
         return [float(s) for s in out]
 
 
-@lru_cache(maxsize=2)
-def get_reranker(version=None):
-    """version : 'base', 'v1'... Par défaut RERANKER_VERSION, sinon v1.
-    Retombe sur le modèle de base si la version fine-tunée n'existe pas."""
-    version = version or os.getenv("RERANKER_VERSION", "v1")
+def resolve_version(version=None):
+    """Version demandée : argument, sinon RERANKER_VERSION, sinon v2."""
+    version = version or os.getenv("RERANKER_VERSION") or DEFAULT_VERSION
+    if version not in VERSIONS:
+        raise ValueError(f"RERANKER_VERSION={version!r} invalide, valeurs : {', '.join(VERSIONS)}")
+    return version
+
+
+def model_path(version):
+    """Chemin du modèle. Retombe sur le modèle de base si la version n'est pas entraînée ici
+    (models/ n'est pas versionné), avec un avertissement dans le journal."""
+    if version == "base":
+        return BASE_MODEL
     path = MODELS / f"reranker-{version}"
-    if version != "base" and path.is_dir():
-        return Reranker(path)
-    return Reranker(BASE_MODEL)
+    if path.is_dir():
+        return path
+    logging.warning(f"RERANKER {version} introuvable dans {MODELS}, modèle de base utilisé")
+    return BASE_MODEL
+
+
+@lru_cache(maxsize=2)
+def _load(version):
+    path = model_path(version)
+    logging.info(f"RERANKER version={version} modele={path}")
+    return Reranker(path)
+
+
+def get_reranker(version=None):
+    return _load(resolve_version(version))
 
 
 def rerank(question, chunks, top_k=5, reranker=None):

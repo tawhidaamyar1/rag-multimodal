@@ -121,9 +121,9 @@ python scripts/eval_reranker.py                     # écrit results/reranker_re
 ```
 
 `models/` et `data/rerank/` ne sont pas versionnés. Sans modèle fine-tuné, l'application
-utilise le reranker de base. `RERANKER_VERSION=base` force ce choix.
+utilise le reranker de base et le signale dans `audit.log`.
 
-### Résultats
+### Résultats de la version 1
 
 60 questions sur 6 faits de test, absents de l'entraînement
 ([rapport complet](results/reranker_report.md)) :
@@ -138,12 +138,62 @@ utilise le reranker de base. `RERANKER_VERSION=base` force ce choix.
 et les écarts sont trop faibles pour être significatifs sur 6 faits. Le corpus est trop petit
 et trop facile pour les départager.
 
+### Version 2 : ajout de questions/réponses rédigées
+
+`data/qa/qa_maintenance.json` contient 69 questions/réponses en langage naturel (dont quelques-unes
+en anglais), 3 par fait. Elles ont été rédigées avec l'aide d'une IA à partir des fiches et n'ont
+pas été relues par un technicien. Version lisible :
+[docs_deliverables/qa_maintenance.pdf](docs_deliverables/qa_maintenance.pdf).
+**Ne pas indexer ce PDF** : il contient les questions de test et leurs réponses.
+
+```powershell
+python scripts/make_qa_pdf.py
+python scripts/build_dataset.py --n 1200 --qa data/qa/qa_maintenance.json   # écrit data/rerank/qa/
+python scripts/train_reranker.py --version v2 --data data/rerank/qa          # environ 6 minutes sur CPU
+python scripts/eval_reranker.py --versions v1 v2 --data data/rerank/qa --out results/reranker_report_v2.md
+```
+
+La séparation par fait est la même que pour la v1 : 42 questions pour l'entraînement, 9 pour la
+validation, 18 pour le test. Les passages positifs sont les noeuds PGVector qui contiennent le fait.
+Comme un noeud contient souvent plusieurs faits, le texte des faits de test et de validation est
+retiré des passages d'entraînement. Le reranker apprend sur les questions et les passages ; les
+réponses rédigées servent de référence mais ne sont pas utilisées par l'entraînement.
+
+Même test pour toutes les configurations ([rapport complet](results/reranker_report_v2.md)) :
+
+| Configuration | Rédigées (18) nDCG@5 | Rédigées (18) MRR@10 | Gabarits (60) nDCG@5 | Gabarits (60) MRR@10 | Ensemble (78) nDCG@5 | Ensemble (78) MRR@10 |
+|---|---|---|---|---|---|---|
+| Hybride (vectoriel + BM25), sans reranker | 0.833 | 0.840 | 0.993 | 0.992 | 0.956 | 0.957 |
+| Hybride + reranker de base | 0.966 | 0.944 | 0.990 | 1.000 | 0.984 | 0.987 |
+| Hybride + reranker fine-tuné (v1) | 0.897 | 0.944 | 0.997 | 1.000 | 0.974 | 0.987 |
+| Hybride + reranker fine-tuné (v2) | 0.933 | 0.944 | 0.999 | 1.000 | 0.984 | 0.987 |
+
+- **Le reranking aide sur les questions naturelles** : toutes les versions du reranker y dépassent
+  la recherche hybride seule.
+- **La v2 fait mieux que la v1** sur les questions rédigées (nDCG@5 meilleur sur 5 questions, moins
+  bon sur 1, égal sur 12).
+- **Aucune version fine-tunée ne dépasse le modèle de base** sur ces questions. La v1, entraînée
+  uniquement sur des gabarits, a perdu en généralisation ; la v2 n'en récupère qu'une partie.
+- Avec 18 questions sur 6 faits, ces écarts sont indicatifs et non significatifs.
+
+### Choix du reranker
+
+L'application (`/ask_v2` et Streamlit) utilise la **v2** par défaut. La variable d'environnement
+`RERANKER_VERSION` accepte `base`, `v1` ou `v2` ; toute autre valeur provoque une erreur :
+
+```powershell
+$env:RERANKER_VERSION="base"     # avant de lancer uvicorn, streamlit ou docker compose
+```
+
+La v2 est la meilleure des versions fine-tunées, mais le modèle de base obtient un meilleur nDCG@5
+sur les questions rédigées (tableau ci-dessus). La version chargée est inscrite dans `audit.log`.
+
 ### Limites de l'étape 2
 
 - Corpus très petit : 23 faits (14 entraînement, 3 validation, 6 test).
 - Questions générées par gabarits, non vérifiées par un humain. Un échantillon à relire est
   produit dans `data/rerank/review_sample.csv`.
-- L'intitulé du fait figure dans chaque question, ce qui avantage la recherche lexicale.
+- L'intitulé du fait figure dans chaque question générée par gabarit, ce qui avantage la recherche lexicale.
 - Perte d'entraînement presque nulle : le modèle a probablement mémorisé les faits vus.
 - Le LLM choisit les passages cités : le texte cité est toujours réel, mais ce n'est pas toujours
   le passage le plus utile.
@@ -191,7 +241,7 @@ pip install pytest
 pytest
 ```
 
-Les 46 tests s'exécutent sans Ollama, sans base de données et sans réseau :
+Les 56 tests s'exécutent sans Ollama, sans base de données et sans réseau :
 authentification, liste blanche, injection, débit, identité transmise au serveur MCP,
 validation humaine, annulation, rôles, jetons d'approbation, idempotence, persistance,
 `/ask_v2`, métriques, séparation entraînement/test, clarification et citations.

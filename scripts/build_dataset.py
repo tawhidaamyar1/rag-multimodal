@@ -5,12 +5,19 @@ l'entraînement, ni comme passage positif, ni comme passage négatif. Les questi
 utilisent en plus des gabarits jamais vus à l'entraînement.
 
 Usage : python scripts/build_dataset.py --n 1200   (n = nombre de paires d'entraînement)
+        python scripts/build_dataset.py --n 1200 --qa data/qa/qa_maintenance.json
+
+Avec --qa, les questions rédigées suivent la même séparation par fait. Leurs passages sont les
+noeuds PGVector réels. Un noeud contient souvent plusieurs faits : à l'entraînement, le texte des
+faits de validation et de test en est retiré, sinon ces faits seraient vus par le modèle.
+Les fichiers vont alors dans data/rerank/qa/ et ceux de la v1 restent intacts.
 """
 import argparse
 import ast
 import csv
 import json
 import random
+import re
 import sys
 import unicodedata
 from collections import defaultdict
@@ -21,6 +28,7 @@ sys.path.insert(0, str(ROOT / "app"))
 from retrieval import format_passage  # noqa: E402
 
 OUT = ROOT / "data" / "rerank"
+QA_FILE = ROOT / "data" / "qa" / "qa_maintenance.json"
 NEG = 3                 # négatifs par question
 TEST_PER_FACT = 10
 
@@ -146,10 +154,68 @@ def make_pairs(facts, pool, n, rng):
     return rows
 
 
+def squash(text):
+    return " ".join(text.split())
+
+
+def load_qa(path, facts):
+    """Lit les questions/réponses et rattache chacune à son fait (doc + label)."""
+    by_key = {(f["doc"], f["label"]): f for f in facts}
+    rows = json.loads(Path(path).read_text(encoding="utf-8"))
+    for r in rows:
+        fact = by_key.get((r["doc"], r["label"]))
+        if fact is None:
+            sys.exit(f"fait inconnu : {r['doc']} / {r['label']}")
+        r.update(fact=fact["id"], section=fact["section"])
+    doubles = len(rows) - len({r["question"].lower() for r in rows})
+    if doubles:
+        sys.exit(f"{doubles} question(s) en double dans {path}")
+    return rows
+
+
+def redact(text, facts):
+    """Retire du texte d'un noeud l'intitulé et la description des faits donnés."""
+    for f in facts:
+        label, desc = (r"\s+".join(map(re.escape, f[k].split())) for k in ("label", "text"))
+        text = re.sub(rf"(?:{label}[\s|]*)?{desc}", "\n", text)
+    return re.sub(r"\s*\n\s*", "\n", text).strip()
+
+
+def make_qa_pairs(qa, facts, hidden, nodes, rng, k=NEG):
+    """Paires (question, noeud). nodes : [(doc, texte)] ; hidden : faits à retirer des noeuds."""
+    by_id = {f["id"]: f for f in facts}
+    texts = {f["text"] for f in facts}
+    clean = [(doc, redact(text, hidden)) for doc, text in nodes]
+    # Un noeud vidé de tous ses faits n'est ni un positif ni un négatif utile
+    clean = [(doc, t) for doc, t in clean if any(x in squash(t) for x in texts)]
+    rows = []
+    for item in qa:
+        fact = by_id[item["fact"]]
+        pos = [n for n in clean if n[0] == fact["doc"] and fact["text"] in squash(n[1])]
+        neg = [n for n in clean if fact["text"] not in squash(n[1])]
+        if not pos:
+            sys.exit(f"aucun noeud PGVector ne contient le fait {fact['id']}")
+        for (doc, text), label in ([(n, 1) for n in pos]
+                                   + [(n, 0) for n in rng.sample(neg, min(k, len(neg)))]):
+            rows.append({"question": item["question"], "passage": format_passage(doc, text),
+                         "label": label, "question_fact": fact["id"], "source": "qa"})
+    return rows
+
+
+def load_nodes(docs):
+    from retrieval import connect, load_index
+    conn = connect()
+    try:
+        return [(c.doc, c.text) for c in load_index(conn)["chunks"].values() if c.doc in docs]
+    finally:
+        conn.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=1200, help="nombre de paires d'entraînement")
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--qa", help="fichier JSON de questions/réponses à ajouter")
     args = ap.parse_args()
     rng = random.Random(args.seed)
     facts = load_facts()
@@ -161,11 +227,31 @@ def main():
             for f in split["test"]
             for q in rng.sample(questions(f, test=True), TEST_PER_FACT)]
 
-    OUT.mkdir(parents=True, exist_ok=True)
+    out = OUT
+    if args.qa:
+        out = OUT / "qa"
+        qa = load_qa(args.qa, facts)
+        nodes = load_nodes({f["doc"] for f in facts})
+        part = {k: [q for q in qa if q["fact"] in {f["id"] for f in v}] for k, v in split.items()}
+        qa_train = make_qa_pairs(part["train"], facts, split["val"] + split["test"], nodes, rng)
+        qa_val = make_qa_pairs(part["val"], facts, split["test"], nodes, rng)
+        leaked = [f["id"] for f in split["test"] for r in qa_train + qa_val
+                  if f["text"] in squash(r["passage"])]
+        if leaked:
+            sys.exit(f"fuite : faits de test présents dans les passages : {set(leaked)}")
+        train += qa_train
+        val += qa_val
+        texts = {f["id"]: f["text"] for f in facts}
+        test += [{"question": q["question"], "fact": q["fact"], "doc": q["doc"],
+                  "text": texts[q["fact"]], "source": "qa"} for q in part["test"]]
+        print("questions rédigées : " + ", ".join(f"{k}={len(v)}" for k, v in part.items())
+              + f" ; paires ajoutées : train={len(qa_train)}, val={len(qa_val)}")
+
+    out.mkdir(parents=True, exist_ok=True)
     for name, rows in [("train", train), ("val", val), ("test", test)]:
-        with open(OUT / f"{name}.jsonl", "w", encoding="utf-8") as fh:
+        with open(out / f"{name}.jsonl", "w", encoding="utf-8") as fh:
             fh.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
-    with open(OUT / "review_sample.csv", "w", encoding="utf-8-sig", newline="") as fh:
+    with open(out / "review_sample.csv", "w", encoding="utf-8-sig", newline="") as fh:
         w = csv.writer(fh, delimiter=";")
         w.writerow(["split", "question", "passage", "label", "correct (oui/non)"])
         for r in rng.sample(train, min(40, len(train))):

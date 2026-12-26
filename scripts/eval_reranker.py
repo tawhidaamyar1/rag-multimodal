@@ -1,12 +1,13 @@
-"""Compare 3 configurations sur les faits de test et l'index PGVector réel.
+"""Compare sans reranker, reranker de base et versions fine-tunées, sur les faits de test et l'index PGVector réel.
 
 Un chunk est pertinent s'il vient du bon document et contient le texte exact du fait.
-Usage : python scripts/eval_reranker.py [--version v1]
+Usage : python scripts/eval_reranker.py
+        python scripts/eval_reranker.py --versions v1 v2 --data data/rerank/qa \\
+            --out results/reranker_report_v2.md
 """
 import argparse
 import json
 import sys
-from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
@@ -25,13 +26,15 @@ def squash(text):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--version", default="v1")
+    ap.add_argument("--versions", nargs="+", default=["v1"])
+    ap.add_argument("--data", default=str(ROOT / "data" / "rerank"))
+    ap.add_argument("--out", default=str(ROOT / "results" / "reranker_report.md"))
     args = ap.parse_args()
-    tuned = MODELS / f"reranker-{args.version}"
-    if not tuned.is_dir():
-        sys.exit(f"{tuned} introuvable : lancer train_reranker.py d'abord")
+    for v in args.versions:
+        if not (MODELS / f"reranker-{v}").is_dir():
+            sys.exit(f"models/reranker-{v} introuvable : lancer train_reranker.py d'abord")
 
-    with open(ROOT / "data" / "rerank" / "test.jsonl", encoding="utf-8") as fh:
+    with open(Path(args.data) / "test.jsonl", encoding="utf-8") as fh:
         tests = [json.loads(line) for line in fh]
     conn = connect()
     corpus = list(load_index(conn)["chunks"].values())
@@ -49,44 +52,65 @@ def main():
     print(f"{len(tests)} questions, {len(corpus)} chunks, candidats prêts", flush=True)
 
     configs = [("Hybride (vectoriel + BM25), sans reranker", None),
-               ("Hybride + reranker de base", BASE_MODEL),
-               (f"Hybride + reranker fine-tuné ({args.version})", tuned)]
-    results, per_fact = [], defaultdict(list)
-    for name, path in configs:
+               ("Hybride + reranker de base", BASE_MODEL)]
+    configs += [(f"Hybride + reranker fine-tuné ({v})", MODELS / f"reranker-{v}")
+                for v in args.versions]
+    names = ["Sans reranker", "Base", *args.versions]
+    for _, path in configs:
         model = Reranker(path) if path else None
-        scores = defaultdict(list)
         for t in tests:
             ranked = t["cands"]
             if model:
                 s = model.scores(t["question"], [c.passage for c in ranked])
                 ranked = [c for _, c in sorted(zip(s, ranked), key=lambda p: -p[0])]
             rels = [relevant(c, t) for c in ranked]
-            scores[t["fact"]].append((ndcg_at_k(rels, 5, t["all"]), mrr_at_k(rels, 10)))
-        flat = [x for v in scores.values() for x in v]
-        results.append((name, mean(x[0] for x in flat), mean(x[1] for x in flat)))
-        for fact, v in scores.items():
-            per_fact[fact].append(mean(x[0] for x in v))
-        print(f"{name} : nDCG@5={results[-1][1]:.3f} MRR@10={results[-1][2]:.3f}", flush=True)
+            t.setdefault("ndcg", []).append(ndcg_at_k(rels, 5, t["all"]))
+            t.setdefault("mrr", []).append(mrr_at_k(rels, 10))
 
+    def table(rows):
+        lines = ["| Configuration | nDCG@5 | MRR@10 |", "|---|---|---|"]
+        return lines + [f"| {name} | {mean(t['ndcg'][i] for t in rows):.3f} "
+                        f"| {mean(t['mrr'][i] for t in rows):.3f} |"
+                        for i, (name, _) in enumerate(configs)]
+
+    facts = list(dict.fromkeys(t["fact"] for t in tests))
+    templates = [t for t in tests if t.get("source") != "qa"]
+    written = [t for t in tests if t.get("source") == "qa"]
     lines = ["# Évaluation du reranker", "",
              f"Généré par `scripts/eval_reranker.py` le {date.today().isoformat()}.", "",
-             f"- {len(tests)} questions de test sur {len(per_fact)} faits jamais vus à l'entraînement",
+             f"- {len(tests)} questions de test sur {len(facts)} faits jamais vus à l'entraînement",
              f"- {len(corpus)} chunks dans l'index, {CANDIDATES} candidats reclassés par question",
              f"- Au moins un chunk pertinent parmi les candidats : {recall:.1%} des questions",
-             f"- Modèle de base : `{BASE_MODEL}`", "",
-             "| Configuration | nDCG@5 | MRR@10 |", "|---|---|---|"]
-    lines += [f"| {n} | {a:.3f} | {b:.3f} |" for n, a, b in results]
+             f"- Modèle de base : `{BASE_MODEL}`", ""]
+    if written:
+        lines += [f"## Questions rédigées ({len(written)})", "", *table(written), "",
+                  f"## Questions par gabarits ({len(templates)})", "", *table(templates), "",
+                  f"## Ensemble ({len(tests)})", ""]
+    lines += table(tests)
+    if len(args.versions) > 1:
+        lines += ["", "## Comparaison question par question (nDCG@5)", ""]
+        a, b = len(configs) - 2, len(configs) - 1
+        for title, rows in [("rédigées", written), ("par gabarits", templates)]:
+            better = sum(t["ndcg"][b] > t["ndcg"][a] + 1e-9 for t in rows)
+            worse = sum(t["ndcg"][b] < t["ndcg"][a] - 1e-9 for t in rows)
+            lines.append(f"- Questions {title} : {names[b]} meilleur que {names[a]} sur {better}, "
+                         f"moins bon sur {worse}, égal sur {len(rows) - better - worse}")
     lines += ["", "## nDCG@5 par fait de test", "",
-              "| Fait | Sans reranker | Base | Fine-tuné |", "|---|---|---|---|"]
-    lines += [f"| {f} | " + " | ".join(f"{x:.3f}" for x in v) + " |" for f, v in per_fact.items()]
+              "| Fait | " + " | ".join(names) + " |", "|---" * (len(names) + 1) + "|"]
+    for f in facts:
+        rows = [t for t in tests if t["fact"] == f]
+        lines.append(f"| {f} | " + " | ".join(
+            f"{mean(t['ndcg'][i] for t in rows):.3f}" for i in range(len(names))) + " |")
     lines += ["", "## Limites", "",
-              "- Les questions sont générées par gabarits et n'ont pas été vérifiées par un humain.",
+              "- Les questions n'ont pas été vérifiées par un humain.",
               f"- Les questions d'un même fait se ressemblent : l'échantillon indépendant est de "
-              f"{len(per_fact)} faits, pas de {len(tests)} questions. Un petit écart n'est pas significatif.",
-              "- L'intitulé du fait figure dans la question, ce qui favorise la recherche lexicale."]
-    out = ROOT / "results" / "reranker_report.md"
+              f"{len(facts)} faits, pas de {len(tests)} questions. Un petit écart n'est pas significatif.",
+              "- L'intitulé du fait figure dans les questions par gabarits, ce qui favorise la "
+              "recherche lexicale."]
+    out = Path(args.out)
     out.parent.mkdir(exist_ok=True)
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("\n".join(lines))
     print("rapport :", out)
 
 
