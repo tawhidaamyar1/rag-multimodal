@@ -21,3 +21,8 @@ requests
 python-multipart
 pytest
 truststore
+reportlab
+rank_bm25
+pydantic
+langgraph
+mcp<2

@@ -7,3 +7,6 @@ data/uploaded.pdf
 audit.log
 data/maintenance_state.json
 .pytest_cache/
+
+models/
+data/rerank/

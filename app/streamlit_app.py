@@ -1,3 +1,4 @@
+import html
 import uuid
 import psycopg2
 import streamlit as st
@@ -6,6 +7,8 @@ from langgraph.types import Command
 from ingest import ingest
 from agent import ask_agent_full, describe_uploaded_image
 from clip_search import search_images, search_by_image
+from rag_v2 import answer_structured
+from settings import PG
 from workflow import graph
 
 st.set_page_config(page_title="MaintiDoc", page_icon="🛠️", layout="wide")
@@ -25,8 +28,7 @@ st.markdown("""
 
 
 def db():
-    return psycopg2.connect(host="localhost", port=5433, user="postgres",
-                            password="postgres", dbname="ragdb")
+    return psycopg2.connect(**PG)
 
 
 with st.sidebar:
@@ -51,6 +53,9 @@ tab1, tab2, tab3, tab4 = st.tabs(
 with tab1:
     q = st.text_input("Pose ta question technique :",
                       placeholder="Ex : Combien de couches contient l'encodeur du Transformer ?")
+    use_v2 = st.toggle("Réponse structurée (étape 2 : recherche hybride + reranker)",
+                       value=True, help="Désactivé : RAG de l'étape 1. "
+                       "Les questions par image utilisent toujours l'étape 1.")
     img_up = st.file_uploader("Ou envoie une image (figure, schéma, photo)",
                               type=["png", "jpg", "jpeg"], key="img_query")
 
@@ -68,7 +73,26 @@ with tab1:
         if not q:
             q = "Explique ce que montre cette image : " + desc
 
-    if q:
+    if q and use_v2 and not img_up:
+        with st.spinner("Recherche hybride, reranking, génération..."):
+            r = answer_structured(q)
+        st.subheader("Réponse")
+        if r.needs_clarification:
+            st.warning(f"{r.answer} {r.clarification_question}")
+            st.caption("Précise l'équipement dans ta question puis relance.")
+        else:
+            st.success(r.answer)
+            st.metric("Confiance", r.confidence, f"score du reranker : {r.score:.2f}",
+                      delta_color="off")
+            st.subheader("Citations")
+            if not r.citations:
+                st.caption("Aucun passage cité.")
+            for c in r.citations:
+                st.markdown(
+                    f"<div class='src'><b>{html.escape(c.source)}</b> · page {c.page} · "
+                    f"type : <b>{html.escape(c.type)}</b><br>{html.escape(c.excerpt)}</div>",
+                    unsafe_allow_html=True)
+    elif q:
         with st.spinner("Recherche dans le document..."):
             answer, nodes, figures = ask_agent_full(q)
         st.subheader("Réponse")
@@ -132,6 +156,9 @@ Images → description LLaVA (indexée) + vecteur CLIP.
 
 **Question texte :** question → recherche vectorielle (top 5) → outils (texte toujours,
 figures si demandées) → chaîne LangChain + Qwen2.5 → réponse avec pages.
+
+**Question texte v2 (étape 2) :** question → recherche hybride (PGVector + BM25, fusion RRF)
+→ reranker cross-encoder → Qwen2.5 en sortie JSON → confiance, citations, clarification.
 
 **Question image :** image → LLaVA (description) + CLIP (figures proches) →
 la description devient la question → réponse avec pages.

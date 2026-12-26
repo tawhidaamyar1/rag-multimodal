@@ -8,6 +8,7 @@ from langchain_ollama import ChatOllama
 
 from rag import retriever
 from clip_search import search_images
+from settings import OLLAMA_URL
 
 FIGURE_WORDS = ["figure", "schéma", "schema", "architecture", "image",
                 "diagramme", "montre", "show", "diagram"]
@@ -34,7 +35,7 @@ prompt = ChatPromptTemplate.from_messages([
                "Réponds en texte simple, sans JSON."),
     ("user", "Contexte :\n{context}\n\nQuestion : {question}")])
 
-chain = prompt | ChatOllama(model="qwen2.5:3b", temperature=0) | StrOutputParser()
+chain = prompt | ChatOllama(model="qwen2.5:3b", base_url=OLLAMA_URL, temperature=0) | StrOutputParser()
 
 
 def ask_agent(question):
@@ -74,7 +75,7 @@ def describe_uploaded_image(pil_image):
         pil_image.save(f.name)
         path = f.name
     try:
-        r = ollama.chat(model="llava:7b", messages=[{
+        r = ollama.Client(host=OLLAMA_URL).chat(model="llava:7b", messages=[{
             "role": "user",
             "content": "Décris cette image techniquement en anglais, en une ou deux phrases.",
             "images": [path]}])

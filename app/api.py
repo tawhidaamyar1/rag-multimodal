@@ -12,6 +12,8 @@ logging.basicConfig(filename="audit.log", level=logging.INFO,
 
 from agent import ask_agent_full, describe_uploaded_image
 from clip_search import search_by_image
+from rag_v2 import answer_structured
+from schemas import StructuredAnswer
 from workflow import graph
 from mcp_client import call_tool
 
@@ -66,6 +68,16 @@ def ask(question: str = Form(...), tg_id: str = Form(...),
     sources = [f"p.{n.metadata['page']} ({n.metadata['type']}, {n.score:.2f})"
                for n in nodes]
     return {"answer": answer, "sources": sources}
+
+
+@app.post("/ask_v2", response_model=StructuredAnswer)
+def ask_v2(question: str = Form(...), tg_id: str = Form(...),
+           x_api_key: str = Header(None)):
+    """Étape 2 : recherche hybride, reranker, réponse structurée avec citations."""
+    user = auth(x_api_key, tg_id)
+    check_injection(question)
+    logging.info(f"ASK_V2 user={user} q={question[:80]}")
+    return answer_structured(question)
 
 
 @app.post("/analyze")

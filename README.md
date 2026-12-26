@@ -91,6 +91,99 @@ Interface de l'API : http://localhost:8000/docs
 Le filtre anti-injection repose sur une liste d'expressions : il bloque les attaques
 courantes mais ne remplace pas la séparation des droits décrite plus haut.
 
+## Étape 2 : recherche hybride, reranker fine-tuné et réponse structurée
+
+```
+question ─► PGVector (BGE-M3) + BM25 ─► fusion RRF ─► reranker ─► Qwen2.5 (sortie JSON) ─► validation Pydantic
+```
+
+| Rôle | Modèle |
+|---|---|
+| Embeddings | `BAAI/bge-m3` |
+| Reranker de base | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (multilingue) |
+| Reranker fine-tuné | `models/reranker-v1` : même modèle, embeddings gelés, 2 époques sur 1200 paires |
+| Génération | `qwen2.5:3b` (Ollama) |
+
+La réponse contient un niveau de confiance (tiré du score du reranker), des citations prises
+dans les passages réellement retrouvés, et une question de clarification quand plusieurs
+équipements correspondent (exemple : « voyant orange » sans préciser la machine).
+Elle est disponible dans `POST /ask_v2` et dans l'onglet Assistant de Streamlit.
+
+### Commandes
+
+```powershell
+python scripts/make_corpus.py                       # génère les 3 fiches PDF
+$env:PYTHONPATH="app"
+python -c "from ingest import ingest; ingest('data/maintenance/fiche_pompe01.pdf')"  # une fois par PDF
+python scripts/build_dataset.py --n 1200
+python scripts/train_reranker.py --version v1       # environ 4 minutes sur CPU
+python scripts/eval_reranker.py                     # écrit results/reranker_report.md
+```
+
+`models/` et `data/rerank/` ne sont pas versionnés. Sans modèle fine-tuné, l'application
+utilise le reranker de base. `RERANKER_VERSION=base` force ce choix.
+
+### Résultats
+
+60 questions sur 6 faits de test, absents de l'entraînement
+([rapport complet](results/reranker_report.md)) :
+
+| Configuration | nDCG@5 | MRR@10 |
+|---|---|---|
+| Hybride (vectoriel + BM25), sans reranker | 0.993 | 0.992 |
+| Hybride + reranker de base | 0.990 | 1.000 |
+| Hybride + reranker fine-tuné (v1) | 0.997 | 1.000 |
+
+**Le gain du fine-tuning n'est pas démontré.** Les trois configurations sont presque au maximum
+et les écarts sont trop faibles pour être significatifs sur 6 faits. Le corpus est trop petit
+et trop facile pour les départager.
+
+### Limites de l'étape 2
+
+- Corpus très petit : 23 faits (14 entraînement, 3 validation, 6 test).
+- Questions générées par gabarits, non vérifiées par un humain. Un échantillon à relire est
+  produit dans `data/rerank/review_sample.csv`.
+- L'intitulé du fait figure dans chaque question, ce qui avantage la recherche lexicale.
+- Perte d'entraînement presque nulle : le modèle a probablement mémorisé les faits vus.
+- Le LLM choisit les passages cités : le texte cité est toujours réel, mais ce n'est pas toujours
+  le passage le plus utile.
+- Les seuils de confiance (0,7 et 0,4) sont fixés à la main et ne sont pas calibrés.
+
+## Déploiement (Docker Compose)
+
+`docker-compose.yml` lance `pgvector`, `api` et `bot`. Ollama reste sur l'hôte et est joint par
+`host.docker.internal:11434`. Les secrets viennent de `.env` (`env_file`) ; `.dockerignore`
+n'autorise que `app/` et `requirements.txt`, donc aucun secret n'entre dans les images.
+
+```powershell
+docker compose build                # prévoir plusieurs Go libres (PyTorch CPU)
+docker compose up -d --wait pgvector
+```
+
+La base Compose est nouvelle et vide (port hôte 5434, pour ne pas gêner l'ancien conteneur
+`pgvector` sur 5433). Copier l'index existant :
+
+```powershell
+docker exec pgvector pg_dump -U postgres --clean --if-exists -f /tmp/ragdb.sql ragdb
+docker cp pgvector:/tmp/ragdb.sql "$env:TEMP\ragdb.sql"
+docker compose cp "$env:TEMP\ragdb.sql" pgvector:/tmp/ragdb.sql
+docker compose exec pgvector psql -q -U postgres -d ragdb -f /tmp/ragdb.sql
+```
+
+Arrêter ensuite l'API et le bot lancés à la main (port 8000, un seul bot par jeton), puis :
+
+```powershell
+docker compose up -d
+docker compose ps
+docker compose logs -f api
+```
+
+- Les modèles déjà téléchargés sur l'hôte (BGE-M3, CLIP, reranker) sont montés en lecture seule et
+  le conteneur ne télécharge rien : lancer l'API une fois sur l'hôte avant d'utiliser Compose.
+- `models/`, `images/` et `data/` sont montés aussi.
+- `docker compose config` affiche les valeurs de `.env` : utiliser `docker compose config --quiet`.
+- `audit.log` est écrit dans le conteneur et disparaît quand celui-ci est recréé.
+
 ## Tests
 
 ```powershell
@@ -98,9 +191,10 @@ pip install pytest
 pytest
 ```
 
-Les 21 tests s'exécutent sans Ollama, sans base de données et sans réseau :
+Les 46 tests s'exécutent sans Ollama, sans base de données et sans réseau :
 authentification, liste blanche, injection, débit, identité transmise au serveur MCP,
-validation humaine, annulation, rôles, jetons d'approbation, idempotence et persistance.
+validation humaine, annulation, rôles, jetons d'approbation, idempotence, persistance,
+`/ask_v2`, métriques, séparation entraînement/test, clarification et citations.
 
 ## Captures
 
@@ -120,6 +214,9 @@ validation humaine, annulation, rôles, jetons d'approbation, idempotence et per
 
 - Les données de maintenance sont simulées (`app/maintenance_server.py`) et enregistrées
   dans `data/maintenance_state.json`.
+- L'historique et les rôles MCP sont codés en dur. Seuls les tickets créés sont enregistrés ;
+  les brouillons en attente (LangGraph) sont en mémoire et perdus au redémarrage de l'API.
+- `llava:7b` est utilisé au lieu d'un modèle de vision plus gros, faute de GPU.
 - La description d'image est produite en anglais par le modèle de vision.
 - L'analyse d'image et les questions sont lentes sur un PC sans GPU (1 à 3 minutes).
 - Derrière un pare-feu qui inspecte le TLS, le bot Telegram nécessite un réseau sans

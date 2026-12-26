@@ -1,0 +1,7 @@
+# Liste blanche : tout est exclu sauf le code. .env, audit.log, data/ et models/
+# ne peuvent donc pas entrer dans l'image.
+*
+!app/
+!requirements.txt
+**/__pycache__
+**/.env*

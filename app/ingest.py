@@ -4,11 +4,13 @@ from llama_index.core.node_parser import SentenceSplitter
 from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 from llama_index.vector_stores.postgres import PGVectorStore
 
+from settings import OLLAMA_URL, PG
+
 VISION_MODEL = "llava:7b"
 
 
 def describe_image(path):
-    r = ollama.chat(model=VISION_MODEL, messages=[{
+    r = ollama.Client(host=OLLAMA_URL).chat(model=VISION_MODEL, messages=[{
         "role": "user",
         "content": "Décris cette figure techniquement en français.",
         "images": [path]}])
@@ -38,8 +40,7 @@ def ingest(pdf_path):
                                      metadata={"type": "image", "page": i,
                                                "image_path": path, "source": pdf_path}))
     vector_store = PGVectorStore.from_params(
-        host="localhost", port=5433, user="postgres", password="postgres",
-        database="ragdb", table_name="rag_docs", embed_dim=1024)
+        **PG, table_name="rag_docs", embed_dim=1024)
     VectorStoreIndex.from_documents(
         docs, storage_context=StorageContext.from_defaults(vector_store=vector_store))
     return len(docs)
