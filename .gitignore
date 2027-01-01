@@ -10,3 +10,5 @@ data/maintenance_state.json
 
 models/
 data/rerank/
+# Manuels de fabricants : documents protégés, non redistribués
+data/manuels/

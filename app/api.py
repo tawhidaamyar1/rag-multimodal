@@ -4,16 +4,17 @@ from collections import defaultdict, deque
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, UploadFile, File, Form
 from langgraph.types import Command
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 load_dotenv()
 logging.basicConfig(filename="audit.log", level=logging.INFO,
                     format="%(asctime)s %(message)s")
 
-from agent import ask_agent_full, describe_uploaded_image
+from agent import ask_agent_full
 from clip_search import search_by_image
 from rag_v2 import answer_structured
 from schemas import StructuredAnswer
+from vision import analyze_photo
 from workflow import graph
 from mcp_client import call_tool
 
@@ -81,16 +82,25 @@ def ask_v2(question: str = Form(...), tg_id: str = Form(...),
 
 
 @app.post("/analyze")
-async def analyze(tg_id: str = Form(...), file: UploadFile = File(...),
-                  x_api_key: str = Header(None)):
+def analyze(tg_id: str = Form(...), file: UploadFile = File(...),
+            question: str = Form(""), x_api_key: str = Header(None)):
+    """Photo (et légende facultative) : réponse sourcée, clarification, historique de l'équipement."""
     user = auth(x_api_key, tg_id)
-    pil = Image.open(io.BytesIO(await file.read())).convert("RGB")
-    desc = describe_uploaded_image(pil)
-    logging.info(f"ANALYZE user={user}")
-    answer, nodes, _ = ask_agent_full("Explique ce que montre cette image : " + desc)
-    figs = [p for p, _ in search_by_image(pil, k=2)]
-    sources = [f"p.{n.metadata['page']} ({n.metadata['type']})" for n in nodes]
-    return {"description": desc, "answer": answer, "sources": sources, "figures": figs}
+    check_injection(question)
+    try:
+        pil = Image.open(io.BytesIO(file.file.read())).convert("RGB")
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        raise HTTPException(400, "fichier image illisible")
+    r = analyze_photo(pil, question)
+    logging.info(f"ANALYZE user={user} equipement={r.equipment} "
+                 f"clarification={r.needs_clarification}")
+    figures, past = [], []
+    if r.equipment:
+        past = call_tool("get_equipment_history", equipment_id=r.equipment, user=user)
+    elif not r.lights:
+        figures = [p for p, _ in search_by_image(pil, k=2)]
+    return {**r.model_dump(), "sources": [f"{c.source} p.{c.page} ({c.type})" for c in r.citations],
+            "figures": figures, "history": past}
 
 
 @app.get("/history/{equipment_id}")

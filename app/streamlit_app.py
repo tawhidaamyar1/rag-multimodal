@@ -1,14 +1,17 @@
 import html
+import io
+import os
 import uuid
 import psycopg2
 import streamlit as st
 from PIL import Image
 from langgraph.types import Command
-from ingest import ingest
-from agent import ask_agent_full, describe_uploaded_image
+from ingest import ingest, safe_name
+from agent import ask_agent_full
 from clip_search import search_images, search_by_image
 from rag_v2 import answer_structured
 from settings import PG
+from vision import analyze_photo, read_photo
 from workflow import graph
 
 st.set_page_config(page_title="MaintiDoc", page_icon="🛠️", layout="wide")
@@ -31,19 +34,53 @@ def db():
     return psycopg2.connect(**PG)
 
 
+@st.cache_data(show_spinner=False, max_entries=20)
+def photo_reading(data):
+    """La lecture est lente : une seule fois par photo, même si la question change."""
+    return read_photo(Image.open(io.BytesIO(data)))
+
+
+@st.cache_data(show_spinner=False, max_entries=20)
+def photo_answer(data, question):
+    return analyze_photo(Image.open(io.BytesIO(data)), question, photo_reading(data))
+
+
+def show_structured(r):
+    st.subheader("Réponse")
+    if r.needs_clarification:
+        st.warning(f"{r.answer} {r.clarification_question}")
+        st.caption("Précise l'équipement dans ta question puis relance.")
+        return
+    st.success(r.answer)
+    st.metric("Confiance", r.confidence, f"score du reranker : {r.score:.2f}", delta_color="off")
+    st.subheader("Citations")
+    if not r.citations:
+        st.caption("Aucun passage cité.")
+    for c in r.citations:
+        st.markdown(
+            f"<div class='src'><b>{html.escape(c.source)}</b> · page {c.page} · "
+            f"type : <b>{html.escape(c.type)}</b><br>{html.escape(c.excerpt)}</div>",
+            unsafe_allow_html=True)
+
+
 with st.sidebar:
     st.header("📄 Document")
     up = st.file_uploader("Charger un PDF", type="pdf")
     if up and st.button("Indexer ce PDF", use_container_width=True):
-        path = "data/uploaded.pdf"
+        os.makedirs("data/manuels", exist_ok=True)
+        path = f"data/manuels/{safe_name(up.name)}.pdf"
         with open(path, "wb") as f:
-            f.write(up.read())
-        with st.spinner("Extraction, chunking, embeddings, descriptions d'images..."):
-            n = ingest(path)
-        st.success(f"{n} éléments indexés")
+            f.write(up.getvalue())
+        bar = st.progress(0.0, "Indexation...")
+        try:
+            n = ingest(path, lambda i, total, what: bar.progress(
+                i / total, f"Page {i}/{total} : {what}" if total > 1 else f"{what} (quelques minutes)"))
+            st.success(f"{n} éléments indexés")
+        except ValueError as e:
+            st.error(str(e))
     st.divider()
     st.caption("Embeddings : BAAI/bge-m3\n\nLLM : qwen2.5:3b (Ollama)\n\n"
-               "Images : CLIP + LLaVA\n\nBase : PostgreSQL + pgvector\n\n"
+               "Images : CLIP + LLaVA + Qwen2.5-VL\n\nBase : PostgreSQL + pgvector\n\n"
                "Orchestration : LangGraph + MCP")
 
 tab1, tab2, tab3, tab4 = st.tabs(
@@ -55,43 +92,30 @@ with tab1:
                       placeholder="Ex : Combien de couches contient l'encodeur du Transformer ?")
     use_v2 = st.toggle("Réponse structurée (étape 2 : recherche hybride + reranker)",
                        value=True, help="Désactivé : RAG de l'étape 1. "
-                       "Les questions par image utilisent toujours l'étape 1.")
+                       "Les photos utilisent toujours la réponse structurée.")
     img_up = st.file_uploader("Ou envoie une image (figure, schéma, photo)",
                               type=["png", "jpg", "jpeg"], key="img_query")
 
     if img_up:
         pil = Image.open(img_up).convert("RGB")
         st.image(pil, caption="Image envoyée", width=300)
-        with st.spinner("Analyse de l'image (LLaVA)..."):
-            desc = describe_uploaded_image(pil)
-        st.info(f"Description de l'image : {desc}")
-        res = search_by_image(pil, k=2)
-        st.subheader("Figures du document les plus proches (CLIP)")
-        cols = st.columns(len(res))
-        for c, (p, s) in zip(cols, res):
-            c.image(p, caption=f"similarité : {s:.2f}", use_container_width=True)
-        if not q:
-            q = "Explique ce que montre cette image : " + desc
-
-    if q and use_v2 and not img_up:
+        with st.spinner("Lecture de la photo (quelques minutes la première fois), puis recherche..."):
+            r = photo_answer(img_up.getvalue(), q)
+        st.info(f"Description de l'image : {r.description}")
+        if r.equipment or r.lights:
+            st.caption(f"Lu sur la photo : équipement {r.equipment or 'non identifié'}, voyants "
+                       f"{', '.join(r.lights) or 'non lus'}. Le modèle ne sait pas dire de façon "
+                       "fiable lesquels sont allumés.")
+        show_structured(r)
+        if not r.equipment and not r.lights:
+            st.subheader("Figures du document les plus proches (CLIP)")
+            res = search_by_image(pil, k=2)
+            for c, (p, s) in zip(st.columns(max(len(res), 1)), res):
+                c.image(p, caption=f"similarité : {s:.2f}", use_container_width=True)
+    elif q and use_v2:
         with st.spinner("Recherche hybride, reranking, génération..."):
             r = answer_structured(q)
-        st.subheader("Réponse")
-        if r.needs_clarification:
-            st.warning(f"{r.answer} {r.clarification_question}")
-            st.caption("Précise l'équipement dans ta question puis relance.")
-        else:
-            st.success(r.answer)
-            st.metric("Confiance", r.confidence, f"score du reranker : {r.score:.2f}",
-                      delta_color="off")
-            st.subheader("Citations")
-            if not r.citations:
-                st.caption("Aucun passage cité.")
-            for c in r.citations:
-                st.markdown(
-                    f"<div class='src'><b>{html.escape(c.source)}</b> · page {c.page} · "
-                    f"type : <b>{html.escape(c.type)}</b><br>{html.escape(c.excerpt)}</div>",
-                    unsafe_allow_html=True)
+        show_structured(r)
     elif q:
         with st.spinner("Recherche dans le document..."):
             answer, nodes, figures = ask_agent_full(q)
@@ -160,8 +184,8 @@ figures si demandées) → chaîne LangChain + Qwen2.5 → réponse avec pages.
 **Question texte v2 (étape 2) :** question → recherche hybride (PGVector + BM25, fusion RRF)
 → reranker cross-encoder → Qwen2.5 en sortie JSON → confiance, citations, clarification.
 
-**Question image :** image → LLaVA (description) + CLIP (figures proches) →
-la description devient la question → réponse avec pages.
+**Photo d'équipement :** image → VLM (plaque, noms des voyants) → l'utilisateur précise le voyant
+et sa couleur → même chemin que la v2 → réponse citée. Pour une autre image : description + figures proches (CLIP).
 
 **Tickets (étape 3) :** demande → détection de l'équipement → RAG → historique via
 serveur MCP → brouillon de ticket → **pause d'approbation humaine** (LangGraph) →

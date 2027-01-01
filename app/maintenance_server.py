@@ -19,8 +19,9 @@ STATE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 ROLES = {"alice": "technicien", "bob": "technicien", "claire": "lecteur"}
 CREATED = {}  # clé d'idempotence -> id ticket
 
-STATE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                     "..", "data", "maintenance_state.json")
+# MAINTENANCE_STATE : autre fichier d'état, pour évaluer sans toucher aux vrais tickets
+STATE = os.getenv("MAINTENANCE_STATE") or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "data", "maintenance_state.json")
 
 
 def _load():

@@ -65,8 +65,8 @@ Interface de l'API : http://localhost:8000/docs
 
 | Commande | Rôle |
 |---|---|
-| `/ask question` | Réponse documentée avec les pages sources |
-| `/analyze` | Photo avec la légende `/analyze` : description, réponse, figures proches |
+| `/ask question` | Réponse structurée : confiance, documents et pages cités |
+| `/analyze question` | Photo avec cette légende : description, puis réponse sourcée ou demande de précision |
 | `/history POMPE-01` | Historique des interventions |
 | `/tickets POMPE-01` | Tickets ouverts |
 | `/create_ticket demande` | Prépare un brouillon, rien n'est créé |
@@ -241,10 +241,15 @@ pip install pytest
 pytest
 ```
 
-Les 56 tests s'exécutent sans Ollama, sans base de données et sans réseau :
+Les 67 tests s'exécutent sans Ollama, sans base de données et sans réseau :
 authentification, liste blanche, injection, débit, identité transmise au serveur MCP,
 validation humaine, annulation, rôles, jetons d'approbation, idempotence, persistance,
 `/ask_v2`, métriques, séparation entraînement/test, clarification et citations.
+
+## Démonstration
+
+Vidéo : [docs_deliverables/demo_maintidoc_v2.mp4](docs_deliverables/demo_maintidoc_v2.mp4). Les PDF chargés dans
+Streamlit sont copiés dans `data/manuels/`, non versionné (documents de fabricants).
 
 ## Captures
 
@@ -252,7 +257,6 @@ validation humaine, annulation, rôles, jetons d'approbation, idempotence, persi
 |---|---|
 | Démarrage | ![start](docs/18_telegram_start.png) |
 | Historique et tickets | ![history](docs/19_telegram_history.png) |
-| Question documentaire | ![ask](docs/20_telegram_ask.png) |
 | Création avec validation | ![ticket](docs/21_telegram_ticket.png) |
 | Injection refusée | ![injection](docs/22_securite_injection.png) |
 | Idempotence | ![idempotence](docs/23_securite_idempotence.png) |
@@ -266,8 +270,12 @@ validation humaine, annulation, rôles, jetons d'approbation, idempotence, persi
   dans `data/maintenance_state.json`.
 - L'historique et les rôles MCP sont codés en dur. Seuls les tickets créés sont enregistrés ;
   les brouillons en attente (LangGraph) sont en mémoire et perdus au redémarrage de l'API.
-- `llava:7b` est utilisé au lieu d'un modèle de vision plus gros, faute de GPU.
-- La description d'image est produite en anglais par le modèle de vision.
+- Faute de GPU, les modèles de vision sont petits : `llava:7b` décrit les figures à l'indexation,
+  `qwen2.5vl:3b` lit les images envoyées (`ollama pull qwen2.5vl:3b`).
+- Le modèle de vision ne dit pas de façon fiable quel voyant est allumé : l'application le demande.
+- La description d'image est parfois produite en anglais par le modèle de vision.
+- L'idempotence porte sur le contenu exact du ticket : si le modèle reformule sa réponse, une même
+  demande peut créer un second ticket.
 - L'analyse d'image et les questions sont lentes sur un PC sans GPU (1 à 3 minutes).
 - Derrière un pare-feu qui inspecte le TLS, le bot Telegram nécessite un réseau sans
   inspection ou le certificat racine du pare-feu.

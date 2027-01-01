@@ -28,9 +28,17 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "MaintiDoc : assistant de maintenance.\n"
         "/ask question\n"
-        "/analyze : envoie une photo avec la légende /analyze\n"
+        "/analyze : envoie une photo avec la légende /analyze (et ta question)\n"
         "/history POMPE-01\n/tickets POMPE-01\n"
         "/create_ticket demande avec équipement\n/approve\n/cancel")
+
+
+def format_answer(d):
+    """Réponse structurée (/ask_v2, /analyze) en texte Telegram."""
+    if d["needs_clarification"]:
+        return f"❓ {d['answer']}\n{d['clarification_question']}"
+    src = ", ".join(dict.fromkeys(f"{c['source']} p.{c['page']}" for c in d["citations"]))
+    return f"{d['answer']}\n\nConfiance : {d['confidence']}\nSources : {src or 'aucune'}"
 
 
 async def ask(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -38,12 +46,11 @@ async def ask(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not q:
         return await update.message.reply_text("Usage : /ask votre question")
     await update.message.reply_text("Recherche en cours...")
-    d, err = call("POST", "/ask",
+    d, err = call("POST", "/ask_v2",
                   data={"question": q, "tg_id": update.effective_user.id})
     if err:
         return await update.message.reply_text(f"⛔ {err}")
-    await update.message.reply_text(
-        d["answer"] + "\n\nSources : " + ", ".join(d["sources"][:3]))
+    await update.message.reply_text(format_answer(d))
 
 
 async def analyze(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -54,13 +61,21 @@ async def analyze(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     f = await msg.photo[-1].get_file()
     content = bytes(await f.download_as_bytearray())
     d, err = call("POST", "/analyze",
-                  data={"tg_id": update.effective_user.id},
+                  data={"tg_id": update.effective_user.id,
+                        "question": (msg.caption or "").removeprefix("/analyze").strip()},
                   files={"file": ("photo.jpg", content, "image/jpeg")})
     if err:
         return await msg.reply_text(f"⛔ {err}")
-    await msg.reply_text(
-        f"Description : {d['description']}\n\nRéponse : {d['answer']}\n\n"
-        f"Sources : {', '.join(d['sources'][:3])}")
+    text = f"Description : {d['description']}\n"
+    if d["lights"] and not d["needs_clarification"]:
+        text += f"Voyants lus : {', '.join(d['lights'])}\n"
+    text += "\n" + format_answer(d)
+    if isinstance(d["history"], list) and d["history"]:
+        text += "\n\nDernières interventions :\n" + "\n".join(
+            f"{x['date']} - {x['action']}" for x in d["history"][-3:])
+    if d["equipment"] and not d["needs_clarification"]:
+        text += f"\n\nPour un ticket : /create_ticket {d['question']}"
+    await msg.reply_text(text)
 
 
 async def history(update: Update, ctx: ContextTypes.DEFAULT_TYPE):

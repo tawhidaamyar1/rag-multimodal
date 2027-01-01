@@ -1,13 +1,16 @@
 import asyncio, json, os, subprocess, sys
 
 from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp.client.stdio import get_default_environment, stdio_client
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 PARAMS = StdioServerParameters(
     command=sys.executable,
-    args=[os.path.join(HERE, "maintenance_server.py")])
+    args=[os.path.join(HERE, "maintenance_server.py")],
+    # Le SDK ne transmet que quelques variables : on ajoute seulement celle du fichier d'état
+    env={**get_default_environment(),
+         **{k: os.environ[k] for k in ("MAINTENANCE_STATE",) if k in os.environ}})
 MARK = "@@MCP_RESULT@@"
 
 
