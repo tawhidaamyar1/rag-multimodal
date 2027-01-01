@@ -1,6 +1,6 @@
 # Script de la vidéo de démonstration
 
-Texte lu dans la vidéo, avec les temps de début.
+Texte des sous-titres de la vidéo, avec les temps de début.
 
 | Temps | Texte |
 |---|---|

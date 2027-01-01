@@ -248,7 +248,8 @@ validation humaine, annulation, rôles, jetons d'approbation, idempotence, persi
 
 ## Démonstration
 
-Vidéo : [docs_deliverables/demo_maintidoc_v2.mp4](docs_deliverables/demo_maintidoc_v2.mp4). Les PDF chargés dans
+Vidéo sous-titrée, sans son :
+[docs_deliverables/demo_maintidoc_v2_sans_voix.mp4](docs_deliverables/demo_maintidoc_v2_sans_voix.mp4). Les PDF chargés dans
 Streamlit sont copiés dans `data/manuels/`, non versionné (documents de fabricants).
 
 ## Captures
