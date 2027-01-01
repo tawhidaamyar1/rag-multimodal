@@ -16,6 +16,10 @@ from workflow import graph
 
 st.set_page_config(page_title="MaintiDoc", page_icon="🛠️", layout="wide")
 
+# La traduction automatique de Chrome modifie la page et casse React (NotFoundError : removeChild)
+st.html("<script>document.documentElement.lang='fr'; document.documentElement.translate=false;</script>",
+        unsafe_allow_javascript=True)
+
 st.markdown("""
 <style>
 .hero {background: linear-gradient(90deg,#0f2b46,#1f6feb); padding: 22px 28px;
