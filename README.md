@@ -188,6 +188,33 @@ $env:RERANKER_VERSION="base"     # avant de lancer uvicorn, streamlit ou docker 
 La v2 est la meilleure des versions fine-tunées, mais le modèle de base obtient un meilleur nDCG@5
 sur les questions rédigées (tableau ci-dessus). La version chargée est inscrite dans `audit.log`.
 
+### Expérience v3 : un vrai manuel constructeur
+
+La v3 ajoute à l'entraînement 495 paires tirées du manuel d'une pompe Summit (59 pages). Test sur
+48 questions portant sur des pages jamais vues, avec 182 passages dans la base
+([rapport complet](results/reranker_report_v3.md)) :
+
+| Configuration | nDCG@5 | MRR@10 |
+|---|---|---|
+| Sans reranker | 0.739 | 0.750 |
+| Reranker de base | 0.815 | 0.852 |
+| v1 | 0.827 | 0.850 |
+| v2 | 0.826 | 0.859 |
+| v3 | 0.832 | 0.843 |
+
+L'écart entre v3 et v2 (+0.006, intervalle à 95 % [-0.039 ; +0.072]) est trop faible pour conclure à
+un gain : la **v2 reste la version par défaut**. Ces chiffres ne se comparent pas aux tableaux
+précédents, mesurés avec 42 passages. Les questions ont été rédigées avec l'aide d'une IA et n'ont
+pas été relues par un technicien.
+
+Le manuel et le modèle ne sont pas versionnés. Une fois le manuel indexé et la v3 entraînée
+(commandes dans `scripts/exp_v3.py`) :
+
+```powershell
+streamlit run scripts/streamlit_v3.py --server.port 8503     # interface avec la v3
+python scripts/api_v3.py                                     # API avec la v3, pour le bot Telegram
+```
+
 ### Limites de l'étape 2
 
 - Corpus très petit : 23 faits (14 entraînement, 3 validation, 6 test).
@@ -248,8 +275,12 @@ validation humaine, annulation, rôles, jetons d'approbation, idempotence, persi
 
 ## Démonstration
 
-Vidéo sous-titrée, sans son :
-[docs_deliverables/demo_maintidoc_v2_sans_voix.mp4](docs_deliverables/demo_maintidoc_v2_sans_voix.mp4). Les PDF chargés dans
+Vidéos sous-titrées, sans son :
+
+- [demo_maintidoc_v3_summit.mp4](docs_deliverables/demo_maintidoc_v3_summit.mp4) : manuel Summit, reranker v3, image, ticket
+- [demo_maintidoc_v2_sans_voix.mp4](docs_deliverables/demo_maintidoc_v2_sans_voix.mp4) : présentation générale, reranker v2
+
+Les PDF chargés dans
 Streamlit sont copiés dans `data/manuels/`, non versionné (documents de fabricants).
 
 ## Captures
