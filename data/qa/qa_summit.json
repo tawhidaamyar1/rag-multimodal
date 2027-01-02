@@ -1,0 +1,689 @@
+[
+ {
+  "id": "garantie_duree",
+  "anchors": [
+   "pour une durée d'un an"
+  ],
+  "answer": "Un an à partir de la date d'expédition de l'usine.",
+  "questions": [
+   "Combien de temps la pompe Summit est-elle garantie ?",
+   "La garantie court pendant combien de temps après l'expédition ?",
+   "Ma pompe Summit a 8 mois, est-elle encore couverte ?"
+  ]
+ },
+ {
+  "id": "usage_interdit",
+  "anchors": [
+   "installation nucléaire"
+  ],
+  "answer": "Ni dans une installation nucléaire, ni pour la lutte contre l'incendie.",
+  "questions": [
+   "Dans quels cas est-il interdit d'utiliser la pompe Summit ?",
+   "Peut-on installer cette pompe dans une centrale nucléaire ?",
+   "Est-ce que je peux m'en servir pour un réseau anti-incendie ?"
+  ]
+ },
+ {
+  "id": "stockage_rotation",
+  "anchors": [
+   "au moins une fois par semaine"
+  ],
+  "answer": "Tourner l'axe à la main au moins une fois par semaine.",
+  "questions": [
+   "Que faut-il faire régulièrement sur une pompe Summit stockée ?",
+   "La pompe reste en magasin, à quelle fréquence tourner son axe ?",
+   "Comment garder un film d'huile sur les roulements pendant le stockage ?"
+  ]
+ },
+ {
+  "id": "reception",
+  "anchors": [
+   "inspectez-la avec soin"
+  ],
+  "answer": "Inspecter la pompe et signaler tout dommage au distributeur.",
+  "questions": [
+   "Que vérifier à la livraison de la pompe Summit ?",
+   "La pompe est arrivée abîmée par le transport, qui prévenir ?",
+   "On vient de recevoir la pompe, première chose à faire ?"
+  ]
+ },
+ {
+  "id": "coudes",
+  "anchors": [
+   "10 diamètres de la flasque"
+  ],
+  "answer": "Au minimum à 10 diamètres de la flasque de succion.",
+  "questions": [
+   "À quelle distance de la flasque de succion placer un coude ?",
+   "Je peux mettre un coude juste avant l'entrée de la pompe ?",
+   "Distance minimale entre un coude et l'aspiration de la pompe Summit ?"
+  ]
+ },
+ {
+  "id": "reducteur",
+  "anchors": [
+   "côté plat vers le haut"
+  ],
+  "answer": "Réducteur excentrique, côté plat vers le haut.",
+  "questions": [
+   "Quel réducteur monter sur le tuyau de succion et dans quel sens ?",
+   "Dans quel sens poser le réducteur excentrique ?",
+   "Le côté plat du réducteur va en haut ou en bas ?"
+  ]
+ },
+ {
+  "id": "succion_fermee",
+  "anchors": [
+   "alors que la vanne de succion est fermée"
+  ],
+  "answer": "Non, ne jamais faire marcher la pompe vanne de succion fermée.",
+  "questions": [
+   "Peut-on faire tourner la pompe avec la vanne de succion fermée ?",
+   "J'ai oublié d'ouvrir l'aspiration avant de démarrer, c'est permis ?",
+   "Précaution concernant la vanne de succion pendant la marche ?"
+  ]
+ },
+ {
+  "id": "alignement",
+  "anchors": [
+   "0,127 mm"
+  ],
+  "answer": "0,127 mm (0,005 pouce).",
+  "questions": [
+   "Quelle précision d'alignement respecter entre la pompe et l'arbre d'entraînement ?",
+   "Tolérance d'alignement parallèle et angulaire du couplage Summit ?",
+   "De combien l'arbre peut-il être désaligné au maximum à l'installation ?"
+  ]
+ },
+ {
+  "id": "fuite_garniture",
+  "anchors": [
+   "40 à 65 gouttes"
+  ],
+  "answer": "40 à 65 gouttes par minute.",
+  "questions": [
+   "Combien de gouttes par minute doivent fuir au boîtier de garniture ?",
+   "Ma garniture goutte un peu, quelle fuite est normale ?",
+   "Quel débit de fuite viser en réglant le gland au démarrage ?"
+  ]
+ },
+ {
+  "id": "clapet",
+  "anchors": [
+   "entre la pompe et la vanne d'isolement"
+  ],
+  "answer": "Entre la pompe et la vanne d'isolement.",
+  "questions": [
+   "Où placer le clapet de renvoi sur la tuyauterie d'écoulement ?",
+   "Comment empêcher la pompe de tourner à rebours ?",
+   "Le clapet anti-retour se met avant ou après la vanne d'isolement ?"
+  ]
+ },
+ {
+  "id": "joint_intervention",
+  "anchors": [
+   "joint est dépressurisé"
+  ],
+  "answer": "Pompe verrouillée et joint dépressurisé.",
+  "questions": [
+   "Dans quelles conditions peut-on travailler sur le joint mécanique ?",
+   "Avant de toucher au joint mécanique, que faut-il vérifier ?",
+   "Quelles sécurités prendre pour intervenir sur un joint à cartouche ?"
+  ]
+ },
+ {
+  "id": "garniture_lub",
+  "anchors": [
+   "Ne pas permettre à la garniture d'être sans lubrification"
+  ],
+  "answer": "Non, la garniture doit toujours être lubrifiée.",
+  "questions": [
+   "La garniture peut-elle fonctionner à sec ?",
+   "Faut-il lubrifier la garniture de la pompe Summit ?",
+   "Que se passe-t-il côté garniture s'il n'y a pas de source de lubrification ?"
+  ]
+ },
+ {
+  "id": "joint_type1",
+  "anchors": [
+   "graisse au silicone ou de l'eau savonneuse"
+  ],
+  "answer": "Graisse au silicone ou eau savonneuse.",
+  "questions": [
+   "Avec quoi lubrifier l'arbre avant de poser le joint mécanique de type 1 ?",
+   "Le joint de type 1 glisse mal sur l'arbre, quel produit utiliser ?",
+   "Quel lubrifiant pour insérer le joint mécanique ?"
+  ]
+ },
+ {
+  "id": "livree_sans_huile",
+  "anchors": [
+   "LIVRÉES SANS HUILE"
+  ],
+  "answer": "Non, il faut ajouter l'huile avant la mise en marche.",
+  "questions": [
+   "La pompe Summit est-elle livrée avec de l'huile ?",
+   "Pompe neuve : puis-je la démarrer sans rien ajouter dans les roulements ?",
+   "Y a-t-il déjà du lubrifiant dans le boîtier des roulements à la livraison ?"
+  ]
+ },
+ {
+  "id": "temp_max_roulements",
+  "anchors": [
+   "température maximum du fonctionnement des roulements"
+  ],
+  "answer": "79 °C (175 °F).",
+  "questions": [
+   "Quelle est la température maximale de fonctionnement des roulements ?",
+   "Mes roulements sont à 85 degrés, est-ce trop chaud ?",
+   "Jusqu'à quelle température les roulements Summit peuvent-ils monter ?"
+  ]
+ },
+ {
+  "id": "eau_arbre",
+  "anchors": [
+   "températures de liquide dépassant 121"
+  ],
+  "answer": "Verser de l'eau sur l'arbre à travers la boîte de garniture.",
+  "questions": [
+   "Que faut-il faire quand le liquide pompé dépasse 121 °C ?",
+   "On pompe un liquide à 130 degrés, quelle précaution pour l'arbre ?",
+   "À partir de quelle température faut-il arroser l'arbre avec de l'eau ?"
+  ]
+ },
+ {
+  "id": "vidange",
+  "anchors": [
+   "tous les trois mois ou toutes les 2000 heures"
+  ],
+  "answer": "Tous les trois mois ou toutes les 2000 heures.",
+  "questions": [
+   "À quelle fréquence changer l'huile de la pompe Summit ?",
+   "Tous les combien d'heures faire la vidange d'huile ?",
+   "La dernière vidange date de 4 mois, faut-il la refaire ?"
+  ]
+ },
+ {
+  "id": "niveau_huile",
+  "anchors": [
+   "jusqu'au milieu du hublot"
+  ],
+  "answer": "Jusqu'au milieu du hublot.",
+  "questions": [
+   "Jusqu'où remplir l'huile du châssis des roulements ?",
+   "Quel est le bon niveau d'huile dans le hublot ?",
+   "Est-ce grave de mettre trop d'huile dans la pompe ?"
+  ]
+ },
+ {
+  "id": "huile_trouble",
+  "anchors": [
+   "apparence trouble"
+  ],
+  "answer": "La changer immédiatement.",
+  "questions": [
+   "L'huile est trouble, que faire ?",
+   "Dans quel cas faut-il changer l'huile immédiatement ?",
+   "En regardant le hublot je vois une huile laiteuse, je fais quoi ?"
+  ]
+ },
+ {
+  "id": "iso_huile",
+  "anchors": [
+   "Qualité ISO"
+  ],
+  "answer": "ISO 68 entre 65 et 93 °C.",
+  "questions": [
+   "Quelle qualité ISO d'huile pour des roulements entre 65 et 93 °C ?",
+   "Quelle huile choisir selon la température des roulements ?",
+   "Mes roulements tournent à 80 degrés, quelle viscosité d'huile prendre ?"
+  ]
+ },
+ {
+  "id": "type_graisse",
+  "anchors": [
+   "NLG1"
+  ],
+  "answer": "Graisse NLG1 de consistance n° 2.",
+  "questions": [
+   "Quelle graisse utiliser pour les roulements lubrifiés à la graisse ?",
+   "Quelle consistance de graisse faut-il pour la pompe Summit ?",
+   "La graisse convient-elle au-dessus de 176 °C ?"
+  ]
+ },
+ {
+  "id": "freq_graisse",
+  "anchors": [
+   "Graisser de nouveau les roulements tous les trois mois"
+  ],
+  "answer": "Tous les trois mois.",
+  "questions": [
+   "Tous les combien regraisser les roulements de la pompe Summit ?",
+   "Périodicité du graissage des roulements Summit ?",
+   "J'ai graissé les roulements en janvier, quand recommencer ?"
+  ]
+ },
+ {
+  "id": "marques_graisse",
+  "anchors": [
+   "Mobilux EP2"
+  ],
+  "answer": "Mystic EP2, 81EP2, Mobilux EP2, SCH 100.",
+  "questions": [
+   "Quelles marques de graisse sont acceptées ?",
+   "Puis-je utiliser de la graisse Mobil sur cette pompe ?",
+   "Donne-moi la liste des graisses compatibles avec la pompe Summit"
+  ]
+ },
+ {
+  "id": "sens_rotation",
+  "anchors": [
+   "contraire aux aiguilles d'une montre"
+  ],
+  "answer": "Sens contraire des aiguilles d'une montre, vu de la succion.",
+  "questions": [
+   "Dans quel sens doit tourner la pompe Summit ?",
+   "Comment savoir si la pompe tourne du bon côté ?",
+   "Vue depuis l'aspiration, la rotation est à gauche ou à droite ?"
+  ]
+ },
+ {
+  "id": "espacement_usine",
+  "anchors": [
+   "0,38 mm (0,015 pouce) pendant"
+  ],
+  "answer": "0,38 mm (0,015 pouce).",
+  "questions": [
+   "À quelle valeur l'espacement de l'impulseur est-il réglé au montage ?",
+   "Quel jeu entre l'impulseur et le boîtier en sortie d'usine ?",
+   "La pompe est neuve, quel est l'écart d'origine de l'impulseur ?"
+  ]
+ },
+ {
+  "id": "amorcage",
+  "anchors": [
+   "inondant de fluide"
+  ],
+  "answer": "Remplir de fluide la tuyauterie de succion et le boîtier.",
+  "questions": [
+   "Comment amorcer la pompe centrifuge Summit ?",
+   "Que faut-il remplir de liquide avant de démarrer ?",
+   "La pompe doit-elle être pleine avant la mise en route ?"
+  ]
+ },
+ {
+  "id": "demarrage",
+  "anchors": [
+   "Fermer partiellement la vanne d'écoulement"
+  ],
+  "answer": "Partiellement fermée, puis ouverte lentement.",
+  "questions": [
+   "Dans quelle position mettre la vanne d'écoulement au démarrage ?",
+   "Quelles sont les étapes pour mettre en route la pompe Summit ?",
+   "Je démarre la pompe, la vanne de refoulement doit être ouverte ou fermée ?"
+  ]
+ },
+ {
+  "id": "arret",
+  "anchors": [
+   "Fermer progressivement la vanne d'écoulement"
+  ],
+  "answer": "Fermer progressivement la vanne d'écoulement, couper puis verrouiller le courant.",
+  "questions": [
+   "Comment arrêter la pompe Summit correctement ?",
+   "Dans quel ordre fermer la vanne et couper le moteur à l'arrêt ?",
+   "Fin de poste : procédure pour éteindre la pompe ?"
+  ]
+ },
+ {
+  "id": "espacement_temp",
+  "anchors": [
+   "Jusqu'à 149° C"
+  ],
+  "answer": "Selon le tableau 6 : 0,23 mm pour STO à 149 °C.",
+  "questions": [
+   "Quel espacement d'impulseur pour un modèle STO à 149 °C ?",
+   "L'espacement de l'impulseur dépend-il de la température de pompage ?",
+   "Réglage de l'impulseur d'une MTO qui pompe un liquide à 150 degrés ?"
+  ]
+ },
+ {
+  "id": "espacement_2196r",
+  "anchors": [
+   "1,524 mm",
+   "1,5239mm"
+  ],
+  "answer": "1,524 mm (0,060 pouce).",
+  "questions": [
+   "Quel écartement d'impulseur régler sur le modèle 2196-R ?",
+   "Sur une 2196-R, de combien éloigner l'impulseur du couvercle ?",
+   "Réglage de l'impulseur spécifique à la version R ?"
+  ]
+ },
+ {
+  "id": "jauge_cadran",
+  "anchors": [
+   "base magnétique"
+  ],
+  "answer": "Sur la plaque de base de la pompe, contre l'arbre ou le couplage.",
+  "questions": [
+   "Où placer la jauge à cadran pour régler l'impulseur ?",
+   "Comment utiliser un comparateur à base magnétique pour l'espacement ?",
+   "Je règle l'impulseur avec un indicateur à cadran, où le poser ?"
+  ]
+ },
+ {
+  "id": "pas_de_liquide",
+  "anchors": [
+   "Levée de succion trop élevée"
+  ],
+  "answer": "Pompe non amorcée, levée trop élevée, mauvaise rotation, bouchage.",
+  "questions": [
+   "La pompe Summit ne délivre pas de liquide, quelles causes ?",
+   "Ma pompe tourne mais rien ne sort, que vérifier ?",
+   "La levée de succion est trop élevée, quelle solution ?"
+  ]
+ },
+ {
+  "id": "avant_depannage",
+  "anchors": [
+   "Laisser refroidir la pompe"
+  ],
+  "answer": "Arrêter, verrouiller le courant, laisser refroidir, fermer les vannes, vidanger.",
+  "questions": [
+   "Que faire avant de dépanner la pompe centrifuge ?",
+   "Quelles étapes de sécurité avant d'ouvrir une pompe en panne ?",
+   "La pompe est chaude et en panne, je commence par quoi ?"
+  ]
+ },
+ {
+  "id": "debit_bas",
+  "anchors": [
+   "Plaque latérale de succion usée"
+  ],
+  "answer": "Garniture, plaque latérale, impulseur, conduite de succion, rotation.",
+  "questions": [
+   "Le débit et la tête de la pompe Summit sont bas, pourquoi ?",
+   "La pompe débite moins qu'avant, quelles pièces contrôler ?",
+   "Perte de pression et de débit : causes possibles ?"
+  ]
+ },
+ {
+  "id": "amperes",
+  "anchors": [
+   "réduire le diamètre de l'impulseur"
+  ],
+  "answer": "Gland trop serré, tête trop basse, frottement ou liquide trop lourd.",
+  "questions": [
+   "Pourquoi le moteur réclame-t-il trop d'ampères ?",
+   "Le moteur de la pompe consomme trop de courant, que faire ?",
+   "Le disjoncteur saute car la pompe tire trop, quelles causes ?"
+  ]
+ },
+ {
+  "id": "surchauffe_roulements",
+  "anchors": [
+   "Niveau de lubrifiant bas"
+  ],
+  "answer": "Réaligner le couplage et vérifier le niveau de lubrifiant.",
+  "questions": [
+   "Les roulements de la pompe Summit surchauffent, que vérifier ?",
+   "Quelle est la cause de roulements trop chauds ?",
+   "Ça chauffe au niveau des paliers, quelle solution ?"
+  ]
+ },
+ {
+  "id": "fuite_excessive",
+  "anchors": [
+   "manchon de l'arbre est rayé"
+  ],
+  "answer": "Mauvais garnissage, manchon usé, arbre courbé ou joint usé.",
+  "questions": [
+   "Le boîtier de garniture fuit excessivement, quelles solutions ?",
+   "Grosse fuite à la garniture, quelles pièces remplacer ?",
+   "Ça coule beaucoup autour de l'arbre, pourquoi ?"
+  ]
+ },
+ {
+  "id": "perte_amorcage",
+  "anchors": [
+   "La pompe perd son amorçage"
+  ],
+  "answer": "Mauvais amorçage, fuite d'air ou bague de lanterne mal placée.",
+  "questions": [
+   "Pourquoi la pompe perd-elle son amorçage ?",
+   "La pompe se désamorce après quelques minutes, que contrôler ?",
+   "La bague de lanterne est mal placée, quel est l'effet ?"
+  ]
+ },
+ {
+  "id": "lunettes",
+  "anchors": [
+   "PORTER DES LUNETTES"
+  ],
+  "answer": "Des lunettes de protection.",
+  "questions": [
+   "Quelle protection porter pour entretenir la pompe Summit ?",
+   "Les lunettes sont-elles obligatoires pendant le démontage ?",
+   "Je vais démonter la pompe, de quel équipement ai-je besoin pour mes yeux ?"
+  ]
+ },
+ {
+  "id": "levage",
+  "anchors": [
+   "méthodes de levage"
+  ],
+  "answer": "Utiliser des méthodes de levage appropriées et une élingue.",
+  "questions": [
+   "Comment manipuler les pièces lourdes de la pompe ?",
+   "Peut-on porter le corps de pompe à la main ?",
+   "Où passer l'élingue pour soulever la pompe au démontage ?"
+  ]
+ },
+ {
+  "id": "chaleur_impulseur",
+  "anchors": [
+   "Ne jamais utiliser de chaleur"
+  ],
+  "answer": "Jamais : risque d'explosion.",
+  "questions": [
+   "Peut-on chauffer l'impulseur pour l'enlever ?",
+   "L'impulseur est bloqué, je prends un chalumeau ?",
+   "Pourquoi la chaleur est-elle dangereuse au démontage de l'impulseur ?"
+  ]
+ },
+ {
+  "id": "marteau",
+  "anchors": [
+   "marteau en métal"
+  ],
+  "answer": "Non, il risque d'endommager l'arbre.",
+  "questions": [
+   "Peut-on utiliser un marteau en métal pour retirer les roulements ?",
+   "Quel outil éviter pour ne pas abîmer l'arbre ?",
+   "Le roulement ne sort pas, je peux taper dessus ?"
+  ]
+ },
+ {
+  "id": "usure_boitier",
+  "anchors": [
+   "supérieure à 3,2 mm"
+  ],
+  "answer": "Au-delà de 3,2 mm pour le boîtier et 1,6 mm pour l'impulseur.",
+  "questions": [
+   "À partir de quelle profondeur de rainure remplacer le boîtier ?",
+   "Quelle usure impose de changer l'impulseur ?",
+   "Il y a des piqûres de 4 mm dans le corps, faut-il le remplacer ?"
+  ]
+ },
+ {
+  "id": "couple",
+  "anchors": [
+   "du corps de la pompe à l'adaptateur (370)"
+  ],
+  "answer": "40 N-m lubrifié et 60 N-m sec pour MTO et LTO.",
+  "questions": [
+   "Quel couple de serrage pour les boulons du corps de la pompe ?",
+   "À combien serrer le boulon 370 sur une MTO ?",
+   "Couple des boulons entre le corps et l'adaptateur, à sec ou lubrifié ?"
+  ]
+ },
+ {
+  "id": "induction",
+  "anchors": [
+   "chauffage à induction"
+  ],
+  "answer": "Les chauffer avec un chauffage à induction.",
+  "questions": [
+   "Quelle méthode est recommandée pour installer les roulements ?",
+   "Comment chauffer un roulement neuf avant de le monter ?",
+   "Le roulement n'entre pas sur l'arbre, que recommande Summit ?"
+  ]
+ },
+ {
+  "id": "gants",
+  "anchors": [
+   "GANTS D'ISOLEMENT"
+  ],
+  "answer": "Des gants d'isolement.",
+  "questions": [
+   "Quels gants porter pour manipuler des roulements chauffés ?",
+   "Je chauffe un roulement, quelle protection pour les mains ?",
+   "Risque de brûlure au montage des roulements : que porter ?"
+  ]
+ },
+ {
+  "id": "dos_a_dos",
+  "anchors": [
+   "dos à dos"
+  ],
+  "answer": "Dos à dos.",
+  "questions": [
+   "Dans quel ordre monter les roulements doubles du châssis LTO ?",
+   "Orientation des roulements à contact angulaire sur une LTO ?",
+   "Les deux roulements LTO se mettent face à face ou autrement ?"
+  ]
+ },
+ {
+  "id": "serrage_croise",
+  "anchors": [
+   "pattern croisé"
+  ],
+  "answer": "En croix, puis tourner l'arbre de 360 degrés.",
+  "questions": [
+   "Comment serrer les boulons entre le châssis et l'adaptateur ?",
+   "Dans quel ordre serrer les vis de l'adaptateur ?",
+   "Après avoir fixé le châssis à l'adaptateur, quel contrôle sur l'arbre ?"
+  ]
+ },
+ {
+  "id": "anti_grippage",
+  "anchors": [
+   "composé anti-grippage"
+  ],
+  "answer": "Un composé anti-grippage.",
+  "questions": [
+   "Que mettre sur l'arbre avant d'installer le manchon ?",
+   "Quel produit éviterait que le manchon se bloque sur l'arbre ?",
+   "Montage du manchon d'arbre : préparation de l'arbre ?"
+  ]
+ },
+ {
+  "id": "ordre_garniture",
+  "anchors": [
+   "deux bagues de garniture dans le fond"
+  ],
+  "answer": "Deux bagues au fond, puis la bague de lanterne.",
+  "questions": [
+   "Dans quel ordre insérer les bagues de garniture ?",
+   "Où se place la bague de lanterne lors du garnissage ?",
+   "Je refais la garniture, combien de bagues avant la lanterne ?"
+  ]
+ },
+ {
+  "id": "isolateur",
+  "anchors": [
+   "Garder l'huile propre"
+  ],
+  "answer": "Garder l'huile dans le boîtier et empêcher les contaminants d'entrer.",
+  "questions": [
+   "À quoi sert l'isolateur de roulements Inpro ?",
+   "Quelles sont les deux fonctions du joint labyrinthe VBX ?",
+   "Comment la pompe évite-t-elle que la saleté entre dans les roulements ?"
+  ]
+ },
+ {
+  "id": "port_expulsion",
+  "anchors": [
+   "POSITION DE SIX HEURES",
+   "D'HORLOGE DE 6 HEURES"
+  ],
+  "answer": "À six heures, vers le bas.",
+  "questions": [
+   "Dans quelle position orienter le port d'expulsion de l'isolateur ?",
+   "Le port d'expulsion doit-il être en haut ou en bas ?",
+   "Montage final de l'isolateur : où doit se trouver le retour de lubrifiant ?"
+  ]
+ },
+ {
+  "id": "poids_a100",
+  "anchors": [
+   "457 (18) 304 (670)"
+  ],
+  "answer": "304 kg (670 livres).",
+  "questions": [
+   "Combien pèse la pompe 2196 taille A100 ?",
+   "Quel est le poids de la pompe seule en A100 ?",
+   "Je dois lever une A100, quelle charge prévoir ?"
+  ]
+ },
+ {
+  "id": "roulement_skf",
+  "anchors": [
+   "SKF 6309"
+  ],
+  "answer": "SKF 6309.",
+  "questions": [
+   "Quelle référence SKF de roulement radial pour une MTO ?",
+   "Je commande un roulement pour ma 2196 MTO, quelle référence ?",
+   "Références des roulements selon le châssis STO, MTO, LTO, XLO ?"
+  ]
+ },
+ {
+  "id": "temps_carter",
+  "anchors": [
+   "environ 15 minutes"
+  ],
+  "answer": "Environ 15 minutes.",
+  "questions": [
+   "Combien de temps faut-il pour monter le carter de couplage ?",
+   "Le montage du carter est-il long ?",
+   "Durée à prévoir pour installer la protection du couplage ?"
+  ]
+ },
+ {
+  "id": "etiquette",
+  "anchors": [
+   "placer une étiquette d'avertissement"
+  ],
+  "answer": "Arrêter le moteur, verrouiller le démarreur et poser une étiquette.",
+  "questions": [
+   "Que faire avant de démonter le carter de couplage ?",
+   "Faut-il poser une étiquette sur le démarreur pendant l'intervention ?",
+   "Comment signaler que le moteur est déconnecté avant de toucher au carter ?"
+  ]
+ },
+ {
+  "id": "marche_sans_carter",
+  "anchors": [
+   "NE PAS refaire marcher normalement",
+   "sans le carter approprié"
+  ],
+  "answer": "Non, remettre le carter avant la marche.",
+  "questions": [
+   "Peut-on faire marcher la pompe sans carter de couplage ?",
+   "J'ai fini le réglage, je peux redémarrer sans remettre la protection ?",
+   "Le carter du couplage est-il obligatoire pendant le fonctionnement ?"
+  ]
+ }
+]
